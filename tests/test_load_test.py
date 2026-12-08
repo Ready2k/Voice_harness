@@ -35,6 +35,14 @@ class Run(unittest.TestCase):
             self.assertGreater(record["cpu_cores_used"], 0)
         self.assertIn("Evidence-write failure", " ".join(result["limitations"]))
 
+    def test_throughput_excludes_warmup_time_as_well_as_warmup_turns(self):
+        # Counting warm-up time but not warm-up turns capped a keeping-up 50-turn step at 83% of offered load.
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_test.load_test(str(Path(directory) / "load.json"), steps=(1,), observations=50, pace_ms=20)
+        record = result["steps"][0]
+        self.assertAlmostEqual(record["throughput_turns_s"] / record["offered_turns_s"], 1.0, delta=0.07)
+        self.assertLess(record["measured_seconds"], record["elapsed_seconds"])
+
 
 if __name__ == "__main__":
     unittest.main()

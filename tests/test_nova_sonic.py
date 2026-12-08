@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import os
+import time
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
@@ -223,6 +224,37 @@ def _creds_live():
 
 class AcknowledgingTransport(ReplayTransport):
     acknowledges_open = True
+
+
+class SlowSendTransport(ReplayTransport):
+    """Each send costs 5 ms, so a pump that sleeps a full frame after sending falls steadily behind."""
+
+    async def send(self, msg):
+        await asyncio.sleep(0.005)
+        if "audioInput" in msg.get("event", {}):
+            self.sent.append((time.monotonic(), base64.b64decode(msg["event"]["audioInput"]["content"])))
+
+
+class NovaInputPacing(unittest.IsolatedAsyncioTestCase):
+    """The pump must not add latency: Nova's end-of-speech detection is timed from what it receives."""
+
+    async def test_speech_leaves_in_real_time_and_unbroken(self):
+        tr = SlowSendTransport([], hold_open=True)
+        a = NovaSonicAdapter()
+        await a.open_session({"session_id": "S1", "transport": tr})
+        frame = (8000).to_bytes(2, "little", signed=True) * 480  # 20 ms at 24 kHz
+        frames, started = 75, time.monotonic()  # 1.5 s of speech, then silence as the scripted caller streams it
+        for i in range(frames + 25):
+            await asyncio.sleep(max(0, started + i * 0.02 - time.monotonic()))
+            await a.send_audio(frame if i < frames else bytes(len(frame)), {"sample_rate": 24000})
+        await asyncio.sleep(0.5)
+        await a.close("done")
+        loud = [i for i, (_, pcm) in enumerate(tr.sent) if max(memoryview(pcm).cast("h")) > 4000]
+        lag = tr.sent[loud[-1]][0] - (started + frames * 0.02)
+        self.assertLess(lag, 0.12)
+        speech = memoryview(b"".join(pcm for _, pcm in tr.sent[loud[0] : loud[-1] + 1])).cast("h").tolist()
+        # Skip the resampler's ramp at both ends: no silence may be spliced into the utterance.
+        self.assertGreater(min(speech[320:-640]), 4000)
 
 
 class NovaOpenAcknowledgement(unittest.IsolatedAsyncioTestCase):

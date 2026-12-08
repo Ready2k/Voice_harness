@@ -51,6 +51,8 @@ Order is a suggestion; the first item unblocks trusting the rest.
 
 Up to 12 concurrent sessions (twice the largest bake-off) the harness adds roughly 3 ms of scheduling lag. At 24 it falls behind its own schedule (82% of offered turns, lag p95 17 ms) while using under one core, so the limit is single-process serialization, not CPU. One run; single-run figures carry the runner variance seen in the perf gate. Not measured here: memory limits, multi-process or multi-host scale, evidence-write failure (item 4). Findings that follow: keep bake-off concurrency at or below 12 sessions per process, and do not read first-audio latency taken above that as harness-free.
 
+**Correction (2026-12-08):** the throughput column above and the "82% of offered turns" reading are wrong. `load_test_version` `phase5-harness-v1` divided the measured turns by a time that included the 10 warm-up turns, which capped the 24-session step (50 measured turns) at 83%. `phase5-harness-v2` excludes warm-up from both. In steady-state reruns on PostgreSQL 24 sessions delivered 100% of offered load. On host SQLite (what `make serve-live` uses) 24 sessions delivered only 87-88% over three 10 s runs, while 12 delivered 99.9%. The single-process limit is real; where it starts depends on the storage. The 2026-10-29 artifact is unchanged. Details: `docs/RUNTIME_PERFORMANCE_REVIEW.md` sections 5 and 6.
+
 ## Chaos results (2026-10-29)
 
 - Mutation check: removing the commit-time outage check in `storage.py` makes the mid-transaction test fail, so the new tests do detect that regression (source restored).

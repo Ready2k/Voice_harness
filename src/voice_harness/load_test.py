@@ -29,7 +29,7 @@ WARMUP = 10
 
 
 def _session(database, run_id, turns, pace_ms):
-    """Run one paced session; return (turn latencies, pacing lags) in ms."""
+    """Run one paced session; return (turn latencies ms, pacing lags ms, measured window start and end in seconds)."""
     pcm = bytes(960)
     gate = PlaybackGate(run_id)
     latencies, lags = [], []
@@ -38,6 +38,8 @@ def _session(database, run_id, turns, pace_ms):
         scheduled = deadline
         started = time.perf_counter()
         start_ns = time.monotonic_ns()
+        if iteration == WARMUP:
+            measured_from = started
         wire = json.dumps({"bytes": base64.b64encode(pcm).decode(), "rate": 24000, "channels": 1}).encode()
         decoded = base64.b64decode(json.loads(wire)["bytes"], validate=True)
         payload = {"index": iteration, "sha256": hashlib.sha256(decoded).hexdigest(), "payload_bytes": len(wire)}
@@ -57,7 +59,7 @@ def _session(database, run_id, turns, pace_ms):
             lags.append(max(0.0, (started - scheduled) * 1000))
         deadline += pace_ms / 1000
         time.sleep(max(0, deadline - time.perf_counter()))
-    return latencies, lags
+    return latencies, lags, measured_from, time.perf_counter()
 
 
 def _step(engine, database, sessions, observations, pace_ms):
@@ -73,6 +75,8 @@ def _step(engine, database, sessions, observations, pace_ms):
             tx.event("orchestrator", "load.completed", {"assessment": "performance_only", "assurance": "untestable"})
     latencies = [v for result in results for v in result[0]]
     lags = [v for result in results for v in result[1]]
+    # Rate over the measured turns only: warm-up is excluded from the time as well as from the count.
+    measured = max(r[3] for r in results) - min(r[2] for r in results)
     return {
         "sessions": sessions,
         "observations": len(latencies),
@@ -81,7 +85,8 @@ def _step(engine, database, sessions, observations, pace_ms):
         "elapsed_seconds": elapsed,
         "cpu_seconds": cpu,
         "cpu_cores_used": cpu / elapsed,
-        "throughput_turns_s": len(latencies) / elapsed,
+        "measured_seconds": measured,
+        "throughput_turns_s": len(latencies) / measured,
         "offered_turns_s": sessions * 1000 / pace_ms,
         "max_rss_after_step": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
     }
@@ -108,7 +113,7 @@ def load_test(output, steps=STEPS, observations=1000, database_url=None, pace_ms
 
         result = {
             "schema_version": "0.3",
-            "load_test_version": "phase5-harness-v1",
+            "load_test_version": "phase5-harness-v2",
             "status": "measured_load_test",
             "environment": {
                 "platform": platform.platform(),

@@ -60,6 +60,7 @@ OUTPUT_RATE = 24000
 DEFAULT_INFERENCE = {"maxTokens": 1024}
 CHUNK_MS = 20
 SILENCE_CHUNK = b"\x00" * (INPUT_RATE * CHUNK_MS // 1000 * 2)  # 640 bytes
+INPUT_JITTER_S = 0.1  # caller frames still arriving: wait for a whole one before sending
 AUDIO_TIMEOUT_S = 55
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -171,6 +172,7 @@ class NovaSonicAdapter:
         self._budget = QueueBudget()
         self.native_sink = None  # optional (adapter, native_type, payload) -> None; preserves every provider event
         self._audio_buf = bytearray()
+        self._last_input = float("-inf")
         self._input_resampler: StreamResampler | None = None
         self._pump: asyncio.Task | None = None
         self._reader: asyncio.Task | None = None
@@ -297,20 +299,33 @@ class NovaSonicAdapter:
         await self.transport.send({"event": event})
 
     async def _pump_loop(self) -> None:
-        """Always-open audio: real audio when queued, otherwise 20 ms of silence."""
+        """Always-open audio: real audio when queued, otherwise 20 ms of silence.
+
+        Paced against one monotonic schedule, so per-frame overhead never accumulates into lag (a fixed sleep after
+        each send delivered end of speech 30-44 ms late per second of utterance). While caller audio is still
+        arriving, wait for a whole frame rather than pad a partial one with silence: the resampler emits in bursts."""
+        frame_bytes = len(SILENCE_CHUNK)
+        due = time.monotonic()
         try:
             while not self.closed:
-                chunk = bytes(self._audio_buf[: len(SILENCE_CHUNK)])
-                del self._audio_buf[: len(SILENCE_CHUNK)]
+                if len(self._audio_buf) < frame_bytes and time.monotonic() - self._last_input < INPUT_JITTER_S:
+                    await asyncio.sleep(0.002)
+                    due = max(due, time.monotonic())
+                    continue
+                chunk = bytes(self._audio_buf[:frame_bytes])
+                del self._audio_buf[:frame_bytes]
                 if chunk:
-                    chunk = chunk.ljust(len(SILENCE_CHUNK), b"\x00")
+                    chunk = chunk.ljust(frame_bytes, b"\x00")
                     self.stats["audio_chunks"] += 1
                 else:
                     chunk = SILENCE_CHUNK
                     self.stats["silence_chunks"] += 1
+                    # After a stall, queued speech is caught up but missed silence is not sent as a burst.
+                    due = max(due, time.monotonic() - INPUT_JITTER_S)
                 await self._send({"audioInput": {"promptName": self._prompt, "contentName": self._audio_content,
                                                  "content": base64.b64encode(chunk).decode()}})
-                await asyncio.sleep(self.pump_interval_s)
+                due += self.pump_interval_s
+                await asyncio.sleep(max(0.0, due - time.monotonic()))
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # transport died
@@ -326,6 +341,7 @@ class NovaSonicAdapter:
         rate = metadata.get("sample_rate", OUTPUT_RATE)  # harness canonical rate is 24 kHz
         if self._input_resampler is None or self._input_resampler.src_rate != rate:
             self._input_resampler = StreamResampler(rate, INPUT_RATE)
+        self._last_input = time.monotonic()
         self._audio_buf += self._input_resampler.process(data)
 
     async def send_text(self, text: str) -> None:
