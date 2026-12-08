@@ -8,7 +8,7 @@ import time
 import unittest
 from pathlib import Path
 
-from voice_harness.adapters import AudioOut, Interrupted, TranscriptDelta, TurnEnd, TurnStart
+from voice_harness.adapters import AudioOut, Interrupted, ToolCall, TranscriptDelta, TurnEnd, TurnStart
 from voice_harness.asr import ScriptedAsr
 from voice_harness.contracts import RunConfig
 from voice_harness.engine import Engine
@@ -144,6 +144,66 @@ class TurnTaking(unittest.TestCase):
         # The cut reply stopped playing when it was cut, so its full 400 ms is not waited out.
         _, second = self.events("input.caller_audio")
         self.assertLess(second["caller_waited_ms"], REPLY_MS)
+class EarlyToolCall(QueueAdapter):
+    """A provider that calls a tool while the caller's trailing silence is still streaming."""
+
+    def __init__(self):
+        super().__init__([[], []])
+        self.sent, self.chunks_at_result = 0, None
+
+    async def send_audio(self, data, metadata):
+        await super().send_audio(data, metadata)
+        self.sent += 1
+        if self.sent == 8:  # 160 ms into the first clip: speech (60 ms) is over, silence is not
+            for event in (TurnStart(turn_id="t0", ts_ms=1),
+                          ToolCall(call_id="c1", name="get_account_summary", arguments={"account_id": "acct_1001"}, ts_ms=1),
+                          TurnEnd(turn_id="t0", ts_ms=2)):
+                self.queue.put_nowait(event)
+
+    async def request_turn(self):
+        if self.turn == 1:
+            for event in [*reply(1), TurnEnd(turn_id="r1", ts_ms=4)]:
+                self.queue.put_nowait(event)
+        self.turn += 1
+
+    async def submit_tool_result(self, call_id, result):
+        self.chunks_at_result = self.sent
+        for event in [*reply(0), TurnEnd(turn_id="r0", ts_ms=4)]:
+            self.queue.put_nowait(event)
+        return {"delivered": True}
+
+
+class ToolCallsDuringTrailingSilence(unittest.TestCase):
+    """A tool call must be acted on when it arrives, not after the caller clip has finished streaming."""
+
+    CLIP_MS, TRAIL_MS = 660, 600
+    setUp, events = TurnTaking.setUp, TurnTaking.events
+
+    def run_early(self, commit):
+        adapter = EarlyToolCall()
+        runner = LiveScenarioRunner(
+            self.engine, self.run_id, adapter, IndependentAssessor(self.engine, ScriptedAsr(queue=[TEXT] * 8)),
+            "happy-balance-clean-001", caller_audio=lambda text: tone(60) + bytes(RATE * 2 * self.TRAIL_MS // 1000),
+            turn_timeout_s=5, trail_ms=self.TRAIL_MS,
+            provider_session={"harness_transport": {"caller_turn_gap_ms": GAP_MS, "turn_commit": commit}})
+        return adapter, asyncio.run(runner.run())
+
+    def test_the_result_is_returned_while_silence_is_still_streaming(self):
+        for commit in ("provider_vad", "automatic"):
+            with self.subTest(commit=commit):
+                self.run_id = self.engine.create(RunConfig().model_dump())
+                adapter, summary = self.run_early(commit)
+                total = self.CLIP_MS // 20
+                self.assertLess(adapter.chunks_at_result, total - 10)
+                self.assertEqual(adapter.sent, 2 * total)  # both whole clips still reach the provider
+                self.assertEqual([t["strict_speech_approval"] for t in summary["turns"]], ["approved", "approved"])
+                order = [e["type"] for e in self.database.events(self.run_id)
+                         if e["type"] in ("input.caller_audio", "tool.requested")]
+                self.assertEqual(order[:2], ["input.caller_audio", "tool.requested"])
+                first = self.events("input.caller_audio")[0]
+                self.assertEqual(first["streamed_byte_count"], RATE * 2 * self.CLIP_MS // 1000)
+                self.assertEqual(first["stream_ended_ms"] - first["stream_started_ms"], self.CLIP_MS)
+
 
 if __name__ == "__main__":
     unittest.main()

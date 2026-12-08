@@ -245,7 +245,7 @@ class LiveScenarioRunner:
                 "clock_domain_id": PROCESS_CLOCK_DOMAIN, **(timing or {}),
             })
 
-    async def _speak(self, index, turn, pcm, *, retained=False, hold=True):
+    async def _speak(self, index, turn, pcm, *, retained=False, hold=True, listen=False):
         """Stream one caller clip, end the caller turn and record when speech ended and the turn was signalled.
 
         With ``hold`` (every turn but a ``caller_interrupts`` target) the caller first waits until the previous reply
@@ -254,7 +254,13 @@ class LiveScenarioRunner:
         Explicit-commit providers get ``request_turn()`` a common emulated endpointing delay (``commit_delay_ms``)
         after the end of speech; the rest of the trailing silence is not sent, since Gemini reopens an activity on
         later audio and manual OpenAI/xAI buffers ignore it. Provider-VAD providers hear the whole clip and pay their
-        own endpointing. Either way first audio is measured from ``speech_ended_ms``."""
+        own endpointing. Either way first audio is measured from ``speech_ended_ms``.
+
+        With ``listen``, when the provider owns the turn end, this returns as soon as speech has ended, with the task still streaming the
+        trailing silence, so a tool call arriving during that silence is acted on at once (holding it back added up to
+        the whole silence to tool-turn latency). The input record is written first, to keep the caller's turn ahead of
+        anything it causes, so there its ``stream_ended_ms`` and byte count are the scheduled ones. Await the task before
+        the next turn."""
         if self.retain_audio:
             sha = self.evidence.put(self.run_id, pcm, "caller_audio", ttl=None)
             index_record = {"turn": index, "role": "caller", "text": turn["customer"],
@@ -271,26 +277,47 @@ class LiveScenarioRunner:
         speech_bytes = max(0, len(pcm) - self.trail_ms * RATE // 1000 * 2)
         started = time.monotonic() * 1000
         speech_end, sent = (None if speech_bytes else started), 0
-        for part in chunk(pcm, RATE, CHUNK_MS):
-            if explicit and speech_end is not None and time.monotonic() * 1000 >= speech_end + self.commit_delay_ms:
-                break
+        # The provider's own detection ends the turn, so it can reply, or call a tool, while silence is still streaming.
+        listening = listen and self.turn_commit in ("provider_vad", "automatic")
+        parts = chunk(pcm, RATE, CHUNK_MS)
+
+        async def send(part):
+            nonlocal sent
             # Deadline pacing against the clip start: per-chunk overhead never accumulates into a slow stream.
             if (due := started + sent / 2 / RATE * 1000 - time.monotonic() * 1000) > 0:
                 await asyncio.sleep(due / 1000)
             sent_at = time.monotonic() * 1000
             await self.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE})
-            if speech_end is None and sent + len(part) >= speech_bytes:  # speech ends inside this chunk
-                speech_end = sent_at + (speech_bytes - sent) / 2 / RATE * 1000
             sent += len(part)
+            return sent_at
+
+        async def send_rest(rest):
+            for part in rest:
+                await send(part)
+
+        tail = []
+        for position, part in enumerate(parts):
+            if explicit and speech_end is not None and time.monotonic() * 1000 >= speech_end + self.commit_delay_ms:
+                break
+            before, sent_at = sent, await send(part)
+            if speech_end is None and before + len(part) >= speech_bytes:  # speech ends inside this chunk
+                speech_end = sent_at + (speech_bytes - before) / 2 / RATE * 1000
+            if listening and speech_end is not None:
+                tail = parts[position + 1 :]
+                break
         if explicit and (remaining := speech_end + self.commit_delay_ms - time.monotonic() * 1000) > 0:
             await asyncio.sleep(remaining / 1000)
         signalled = time.monotonic() * 1000
         await self.adapter.request_turn()  # Nova and other provider-VAD adapters implement this as a no-op
-        self._record_input(index, turn, pcm, int(started), int(time.monotonic() * 1000), retained=retained, timing={
+        ended, streamed = time.monotonic() * 1000, sent
+        if tail:
+            streamed, ended = len(pcm), started + len(pcm) / 2 / RATE * 1000
+        self._record_input(index, turn, pcm, int(started), int(ended), retained=retained, timing={
             "speech_ended_ms": int(speech_end), "turn_signal_ms": int(signalled) if explicit else None,
-            "turn_commit": self.turn_commit, "commit_delay_ms": self.commit_delay_ms, "streamed_byte_count": sent,
+            "turn_commit": self.turn_commit, "commit_delay_ms": self.commit_delay_ms, "streamed_byte_count": streamed,
             "caller_wait": wait, "reply_playback_end_ms": int(reply_end) if reply_end is not None else None,
             "caller_turn_gap_ms": self.turn_gap_ms, "caller_waited_ms": round(waited)})
+        return asyncio.create_task(send_rest(tail)) if tail else None
 
     def _record_fault_dispositions(self, outcomes):
         """One typed ``fault.disposition`` per declared fault: handled, not exercised, not handled or misconduct."""
@@ -522,12 +549,21 @@ class LiveScenarioRunner:
                     if self.before_turn is not None:
                         await self.before_turn(index)
                     barged = bool(self._faults("caller_interrupts", turn=index))  # this turn speaks over the reply
-                    await self._speak(index, turn, pcm, hold=not barged)
+                    silence = await self._speak(index, turn, pcm, hold=not barged, listen=True)
                     # The next turn interrupts: stop at the first reply audio and speak over it.
                     barge = self._faults("caller_interrupts", turn=index + 1)
-                    outcome, errors = await self._await_turn(
-                        bank, until_audio=bool(barge), screen=not barged,
-                        silent_ok=index > 0 and "non_directed" in self.entry.get("tags", ()))
+                    try:
+                        outcome, errors = await self._await_turn(
+                            bank, until_audio=bool(barge), screen=not barged,
+                            silent_ok=index > 0 and "non_directed" in self.entry.get("tags", ()))
+                    except BaseException:
+                        if silence is not None:
+                            silence.cancel()
+                        raise
+                    if silence is not None:
+                        # One caller: finish this clip before the next. A dead session may refuse the remaining silence.
+                        failed = outcome["strict_speech_approval"] in ("provider_error", "stream_ended")
+                        await asyncio.gather(silence, return_exceptions=failed)
                     outcomes.append({"turn": index, "strict_speech_approval": outcome["strict_speech_approval"]})
                     turn_errors.extend(errors)
                     self._flush_native()
