@@ -1,6 +1,8 @@
 # Lost-wallet telephone attempt — 21 October 2026
 
-The operator requested sharing the latest demo recording. A portable, repository-tracked [recording package](recordings/lost-wallet-2026-10-21/README.md) now includes received and sent WAVs, transcript, events, manifest and a local playback page. The user also clarified that the finished delegate must be adaptive and goal-based; see [the next implementation scope](../docs/DELEGATE_ADAPTIVE_SCOPE.md). The recorded pilot is still fixed-phrase speech and does not satisfy that requirement.
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
+The recording package for this demo was withdrawn from the public repository on 8 December 2026.
 
 ## Premier / Business Banking description supplied
 

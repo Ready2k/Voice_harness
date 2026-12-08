@@ -1,5 +1,7 @@
 # Delegate response timing — live tuning, 21 October 2026
 
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
 **Result: shorter observed generated-response processing, but no completed wallet task.** Two bounded calls used `0161 496 0001`, DTMF `990222 / 01` and the worried-wallet brief. DTMF was selected because spoken initial routing failed in the previous test. Both calls were closed with cleanup confirmed.
 
 ## Configuration and safeguards
@@ -15,8 +17,8 @@ These settings are opt-in; defaults remain unchanged. Offline tests verify concu
 
 | Attempt | Call SID | Duration | Outcome |
 | --- | --- | --- | --- |
-| [1](recordings/timing-tuned-2026-10-21-attempt-1/README.md) | `CA49eee292ff10a106e5c661dc31ac4953` | 23 s | Premature model response to fragmented routing announcement; controller withheld speech, then accepted an incorrect model access-denial report |
-| [2](recordings/timing-tuned-2026-10-21-attempt-2/README.md) | `CAa1a74cdfac7b692b1cdf36f14c414cb5` | 81 s | Both routing steps submitted; generated speech released; service reprompted, acknowledged, then fallback/end; no card guidance |
+| 1 (withdrawn) | `CA49eee292ff10a106e5c661dc31ac4953` | 23 s | Premature model response to fragmented routing announcement; controller withheld speech, then accepted an incorrect model access-denial report |
+| 2 (withdrawn) | `CAa1a74cdfac7b692b1cdf36f14c414cb5` | 81 s | Both routing steps submitted; generated speech released; service reprompted, acknowledged, then fallback/end; no card guidance |
 
 Between calls, the controller was changed to ignore neutral announcements until a routing request and reject access_denied reports unsupported by the latest remote prompt. This let the second call reach the conversational prompt. Its recordings and original manifests are retained unchanged.
 
@@ -43,4 +45,4 @@ The model paraphrased the prepared opening on the actual reason-for-calling prom
 
 The service still reprompted and ultimately refused handoff. It did not reach the banking-card questions. Timing improvements have not established conversational success, naturalness or the cause of the service fallback. Further work should address reliable turn segmentation, adherence to the prepared opening, playback-lock delay during interruptions, and service-side timing/recognition logs. No guardrail rejection caused the delay of the first released generated response; both checks allowed it.
 
-[Download both recordings](timing-tuned-tests-2026-10-21.zip), extract and open each `index.html`. Source and derived playback manifests verify; manifests are unsigned. No credentials or tunnel logs are included.
+The recordings were withdrawn. Source and derived playback manifests verified when published; manifests are unsigned. No credentials or tunnel logs are included.

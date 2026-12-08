@@ -39,6 +39,21 @@ class TelephoneTests(unittest.IsolatedAsyncioTestCase):
                     await calls.start(TelephoneRequest(destination='01614960001', caller_id='01632960000', route_id='990222'))
                 spawn.assert_not_called()
 
+    async def test_destination_allow_list(self):
+        env = {'OPENAI_API_KEY': 'offline', 'VOICE_HARNESS_TELEPHONE_ALLOWED_DESTINATIONS': '0161 496 0001, +442079460000'}
+        with tempfile.TemporaryDirectory() as root:
+            calls = TelephoneCalls(root)
+            process = Mock(returncode=None)
+            process.stdin.drain = AsyncMock()
+            with patch.object(calls, 'configuration', return_value=(env, '/test/cloudflared', None, [])), patch('asyncio.create_subprocess_exec', return_value=process) as spawn:
+                with self.assertRaises(HTTPException) as refused:
+                    await calls.start(TelephoneRequest(destination='01614960002', caller_id='01632960000', route_id='990022'))
+                self.assertEqual(refused.exception.status_code, 403)
+                spawn.assert_not_called()
+                self.assertEqual(list(calls.root.iterdir()), [])
+                await calls.start(TelephoneRequest(destination='01614960001', caller_id='01632960000', route_id='990222'))
+                spawn.assert_called_once()
+
     def test_auth_artifact_allowlist_and_validation(self):
         with tempfile.TemporaryDirectory() as root:
             app = FastAPI()
@@ -61,7 +76,8 @@ class TelephoneTests(unittest.IsolatedAsyncioTestCase):
         import httpx
         with tempfile.TemporaryDirectory() as root:
             calls = TelephoneCalls(root)
-            env = {'TWILIO_ACCOUNT_SID': 'ACtest', 'TWILIO_API_KEY_SID': 'SKtest', 'TWILIO_API_KEY_SECRET': 'key-secret', 'TWILIO_AUTH_TOKEN': 'auth-secret'}
+            env = {'TWILIO_ACCOUNT_SID': 'ACtest', 'TWILIO_API_KEY_SID': 'SKtest', 'TWILIO_API_KEY_SECRET': 'key-secret', 'TWILIO_AUTH_TOKEN': 'auth-secret',
+                   'VOICE_HARNESS_TELEPHONE_SCENARIO_DEFAULTS': '{"lost-wallet": {"subtest_id": "01"}}'}
             client = AsyncMock()
             client.get.side_effect = [httpx.Response(403), httpx.Response(200, json={
                 'incoming_phone_numbers': [

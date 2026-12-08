@@ -9,13 +9,38 @@ import uuid
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .telephone_providers import provider_options
 from .telephone_setup import CallSetup, setup_templates
 from .telephony_demo import load_environment, normalise_number
+
+# Reviewers get the outcome and its hashes only. Audio, transcripts and the event log are speech from a real call.
+REVIEWER_ARTIFACTS = ("summary.json", "manifest.json")
+
+
+def scenario_defaults(env):
+    """Destination and routing prefills for the demo page, from local configuration so no real line is in source."""
+    try:
+        value = json.loads(env.get("VOICE_HARNESS_TELEPHONE_SCENARIO_DEFAULTS") or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def for_role(view, request):
+    if getattr(request.state, "role", None) == "reviewer":
+        return view | {"artifacts": [n for n in view["artifacts"] if n in REVIEWER_ARTIFACTS]}
+    return view
+
+
+def check_destination(env, destination):
+    """Optional allow-list of numbers the API may dial; unset means any number."""
+    allowed = env.get("VOICE_HARNESS_TELEPHONE_ALLOWED_DESTINATIONS", "").strip()
+    if allowed and destination not in {normalise_number(n) for n in allowed.split(",") if n.strip()}:
+        raise HTTPException(403, "TELEPHONE_DESTINATION_NOT_ALLOWED")
 
 
 class TelephoneRequest(BaseModel):
@@ -82,8 +107,7 @@ class TelephoneCalls:
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 raise HTTPException(502, "TWILIO_NUMBER_LOOKUP_FAILED") from None
         return {"items": numbers, "caller_id": numbers[0]["phone_number"] if numbers else None,
-                "scenario_defaults": {"lost-wallet": {"destination": "+441614960001", "route_id": "990222", "subtest_id": "01"},
-                                      "balance": {"destination": "+441614960002", "route_id": "990022", "subtest_id": ""}}}
+                "scenario_defaults": scenario_defaults(env)}
 
     def directory(self, call_id):
         if not len(call_id) == 32 or any(c not in "0123456789abcdef" for c in call_id):
@@ -116,6 +140,7 @@ class TelephoneCalls:
             if missing:
                 raise HTTPException(409, "TELEPHONE_CONFIGURATION_REQUIRED")
             destination, caller = normalise_number(request.destination), normalise_number(request.caller_id)
+            check_destination(env, destination)
             call_id = uuid.uuid4().hex
             path = self.root / call_id
             setup = request.call_setup or CallSetup.model_validate(setup_templates()[request.scenario])
@@ -163,13 +188,15 @@ def register_telephone_routes(app, root, auth):
     app.state.telephone_calls = calls
 
     @app.get("/api/v1/telephone", dependencies=[Depends(auth)])
-    def catalogue():
+    def catalogue(request: Request):
         env, _, _, missing = calls.configuration()
         return {"ready": not missing, "missing": missing, "providers": provider_options(env), "setup_templates": setup_templates(),
-                "items": [calls.view(p.name) for p in sorted(calls.root.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True) if p.is_dir()]}
+                "items": [for_role(calls.view(p.name), request) for p in sorted(calls.root.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True) if p.is_dir()]}
 
     @app.get("/api/v1/telephone/configuration", dependencies=[Depends(auth)])
-    async def configuration():
+    async def configuration(request: Request):
+        if getattr(request.state, "role", None) == "reviewer":  # looks numbers up with the account's credentials
+            raise HTTPException(403, "FORBIDDEN")
         return await calls.twilio_numbers()
 
     @app.post("/api/v1/telephone", dependencies=[Depends(auth)])
@@ -177,8 +204,8 @@ def register_telephone_routes(app, root, auth):
         return await calls.start(request)
 
     @app.get("/api/v1/telephone/{call_id}", dependencies=[Depends(auth)])
-    def status(call_id: str):
-        return calls.view(call_id)
+    def status(call_id: str, request: Request):
+        return for_role(calls.view(call_id), request)
 
     @app.post("/api/v1/telephone/{call_id}/stop", dependencies=[Depends(auth)])
     async def stop(call_id: str):
@@ -188,8 +215,8 @@ def register_telephone_routes(app, root, auth):
         return calls.view(call_id)
 
     @app.get("/api/v1/telephone/{call_id}/artifacts/{name}", dependencies=[Depends(auth)])
-    def artifact(call_id: str, name: str):
-        view = calls.view(call_id)
+    def artifact(call_id: str, name: str, request: Request):
+        view = for_role(calls.view(call_id), request)
         if name not in view["artifacts"]:
             raise HTTPException(404, "ARTIFACT_NOT_FOUND")
         path = calls.directory(call_id)

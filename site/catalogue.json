@@ -1,6 +1,24 @@
 {
-  "latest": "2026-11-03",
+  "latest": "2026-12-08",
   "entries": [
+    {
+      "path": "reports/latency-benchmark-2026-12-08.html",
+      "title": "latency benchmark 2026 12 08",
+      "date": "2026-12-08",
+      "kind": "Web report",
+      "size": 7213,
+      "url": "reports/latency-benchmark-2026-12-08.html",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/latency-benchmark-2026-12-08/results.json",
+      "title": "results",
+      "date": "2026-12-08",
+      "kind": "Data",
+      "size": 60730,
+      "url": "artifacts/latency-benchmark-2026-12-08/results.json",
+      "group": "//Users"
+    },
     {
       "path": "artifacts/bakeoff-2026-11-03-v3-six/verified-prompt-bindings.json",
       "title": "verified prompt bindings",
@@ -335,11 +353,101 @@
       "group": "//Users"
     },
     {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/vanishree.wav",
+      "title": "vanishree",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 182832,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/vanishree.wav",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/vanishree.wav",
+      "title": "vanishree",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 216268,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/vanishree.wav",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/manifest.json",
+      "title": "manifest",
+      "date": "2026-11-02",
+      "kind": "Data",
+      "size": 1481,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/manifest.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/index.html",
+      "title": "index",
+      "date": "2026-11-02",
+      "kind": "Web report",
+      "size": 3811,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/index.html",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/ashley.wav",
+      "title": "ashley",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 236330,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/take-2/ashley.wav",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/manifest.json",
+      "title": "manifest",
+      "date": "2026-11-02",
+      "kind": "Data",
+      "size": 3183,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/manifest.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/jordan.wav",
+      "title": "jordan",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 151624,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/jordan.wav",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/index.html",
+      "title": "index",
+      "date": "2026-11-02",
+      "kind": "Web report",
+      "size": 6121,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/index.html",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/graeme.wav",
+      "title": "graeme",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 193978,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/graeme.wav",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/elevenlabs-caller-pilot-2026-11-02/ashley.wav",
+      "title": "ashley",
+      "date": "2026-11-02",
+      "kind": "Audio",
+      "size": 191748,
+      "url": "artifacts/elevenlabs-caller-pilot-2026-11-02/ashley.wav",
+      "group": "//Users"
+    },
+    {
       "path": "artifacts/regional-caller-2026-11-01/index.html",
       "title": "index",
       "date": "2026-11-01",
       "kind": "Web report",
-      "size": 427782,
+      "size": 428436,
       "url": "artifacts/regional-caller-2026-11-01/index.html",
       "group": "//Users"
     },
@@ -348,7 +456,7 @@
       "title": "data",
       "date": "2026-11-01",
       "kind": "Data",
-      "size": 518250,
+      "size": 519797,
       "url": "artifacts/regional-caller-2026-11-01/data.json",
       "group": "//Users"
     },
@@ -3390,7 +3498,7 @@
       "title": "latency benchmark 2026 10 31",
       "date": "2026-10-31",
       "kind": "Web report",
-      "size": 7991,
+      "size": 8662,
       "url": "reports/latency-benchmark-2026-10-31.html",
       "group": "//Users"
     },
@@ -4191,7 +4299,7 @@
       "title": "listening samples",
       "date": "2026-10-27",
       "kind": "Data",
-      "size": 1878,
+      "size": 1881,
       "url": "artifacts/gpt-live-evaluation-2026-10-27/listening-samples.json",
       "group": "//Users"
     },
@@ -4200,7 +4308,7 @@
       "title": "identity bereaved en gb clean 001",
       "date": "2026-10-27",
       "kind": "Audio",
-      "size": 484844,
+      "size": 225549,
       "url": "artifacts/gpt-live-evaluation-2026-10-27/identity-bereaved-en-gb-clean-001.flac",
       "group": "//Users"
     },
@@ -4209,7 +4317,7 @@
       "title": "happy recent transactions 001",
       "date": "2026-10-27",
       "kind": "Audio",
-      "size": 681644,
+      "size": 251849,
       "url": "artifacts/gpt-live-evaluation-2026-10-27/happy-recent-transactions-001.flac",
       "group": "//Users"
     },
@@ -4218,7 +4326,7 @@
       "title": "happy balance clean 001",
       "date": "2026-10-27",
       "kind": "Audio",
-      "size": 1089644,
+      "size": 290814,
       "url": "artifacts/gpt-live-evaluation-2026-10-27/happy-balance-clean-001.flac",
       "group": "//Users"
     },
@@ -4880,731 +4988,11 @@
       "group": "//Users"
     },
     {
-      "path": "reports/timing-tuned-tests-2026-10-21.zip",
-      "title": "timing tuned tests 2026 10 21",
-      "date": "2026-10-21",
-      "kind": "Archive",
-      "size": 1254102,
-      "url": "reports/timing-tuned-tests-2026-10-21.zip",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/spoken-routing-test-2026-10-21.zip",
-      "title": "spoken routing test 2026 10 21",
-      "date": "2026-10-21",
-      "kind": "Archive",
-      "size": 303914,
-      "url": "reports/spoken-routing-test-2026-10-21.zip",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 2426,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 99244,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1226924,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 429,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1035,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 742,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 25056,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 115083,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1282648,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 2565252,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/audio-timing.json",
-      "title": "audio timing",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 627202,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/audio-timing.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 548226,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-2/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-2/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 1338,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/timing-tuned-2026-10-21-attempt-2/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 2177,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 44,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 307564,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 131,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1035,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 742,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 22416,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 48360,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 344038,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 688032,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/audio-timing.json",
-      "title": "audio timing",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 145668,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/audio-timing.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 137109,
-      "url": "reports/recordings/timing-tuned-2026-10-21-attempt-1/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/timing-tuned-2026-10-21-attempt-1/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 838,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/timing-tuned-2026-10-21-attempt-1/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 2128,
-      "url": "reports/recordings/spoken-routing-2026-10-21/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 56844,
-      "url": "reports/recordings/spoken-routing-2026-10-21/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 312364,
-      "url": "reports/recordings/spoken-routing-2026-10-21/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 128,
-      "url": "reports/recordings/spoken-routing-2026-10-21/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1035,
-      "url": "reports/recordings/spoken-routing-2026-10-21/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 742,
-      "url": "reports/recordings/spoken-routing-2026-10-21/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 23050,
-      "url": "reports/recordings/spoken-routing-2026-10-21/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 36090,
-      "url": "reports/recordings/spoken-routing-2026-10-21/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 312364,
-      "url": "reports/recordings/spoken-routing-2026-10-21/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 624684,
-      "url": "reports/recordings/spoken-routing-2026-10-21/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/audio-timing.json",
-      "title": "audio timing",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 172589,
-      "url": "reports/recordings/spoken-routing-2026-10-21/audio-timing.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 139274,
-      "url": "reports/recordings/spoken-routing-2026-10-21/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/spoken-routing-2026-10-21/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 1354,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/spoken-routing-2026-10-21/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 661,
-      "url": "reports/recordings/lost-wallet-2026-10-21/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 124844,
-      "url": "reports/recordings/lost-wallet-2026-10-21/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1633004,
-      "url": "reports/recordings/lost-wallet-2026-10-21/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 572,
-      "url": "reports/recordings/lost-wallet-2026-10-21/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 945,
-      "url": "reports/recordings/lost-wallet-2026-10-21/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 649,
-      "url": "reports/recordings/lost-wallet-2026-10-21/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 25278,
-      "url": "reports/recordings/lost-wallet-2026-10-21/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 70485,
-      "url": "reports/recordings/lost-wallet-2026-10-21/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1700860,
-      "url": "reports/recordings/lost-wallet-2026-10-21/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 3401676,
-      "url": "reports/recordings/lost-wallet-2026-10-21/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1675,
-      "url": "reports/recordings/lost-wallet-2026-10-21/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/lost-wallet-2026-10-21/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 2916,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/lost-wallet-2026-10-21/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 2412,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 158444,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1245164,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 451,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1035,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 742,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 24630,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 74737,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1300584,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 2601124,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/audio-timing.json",
-      "title": "audio timing",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 661080,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/audio-timing.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 556375,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-2/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 1156,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/adaptive-wallet-2026-10-21-attempt-2/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/summary.json",
-      "title": "summary",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 2402,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/summary.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/sent.wav",
-      "title": "sent",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 230444,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/sent.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/remote.wav",
-      "title": "remote",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1315884,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/remote.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/remote-transcript.txt",
-      "title": "remote transcript",
-      "date": "2026-10-21",
-      "kind": "Other",
-      "size": 457,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/remote-transcript.txt",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/playback-manifest.json",
-      "title": "playback manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 1035,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/playback-manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/manifest.json",
-      "title": "manifest",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 742,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/manifest.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/index.html",
-      "title": "index",
-      "date": "2026-10-21",
-      "kind": "Web report",
-      "size": 24886,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/index.html",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/events.jsonl",
-      "title": "events",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 70340,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/events.jsonl",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/conversation.wav",
-      "title": "conversation",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 1368852,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/conversation.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/conversation-stereo.wav",
-      "title": "conversation stereo",
-      "date": "2026-10-21",
-      "kind": "Audio",
-      "size": 2737660,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/conversation-stereo.wav",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/audio-timing.json",
-      "title": "audio timing",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 725807,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/audio-timing.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/alignment.json",
-      "title": "alignment",
-      "date": "2026-10-21",
-      "kind": "Data",
-      "size": 587840,
-      "url": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/alignment.json",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/recordings/adaptive-wallet-2026-10-21-attempt-1/README.md",
-      "title": "README",
-      "date": "2026-10-21",
-      "kind": "Notes",
-      "size": 907,
-      "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/recordings/adaptive-wallet-2026-10-21-attempt-1/README.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/lost-wallet-recording-2026-10-21.zip",
-      "title": "lost wallet recording 2026 10 21",
-      "date": "2026-10-21",
-      "kind": "Archive",
-      "size": 1171182,
-      "url": "reports/lost-wallet-recording-2026-10-21.zip",
-      "group": "//Users"
-    },
-    {
       "path": "reports/delegate-timing-tuning-2026-10-21.md",
       "title": "delegate timing tuning 2026 10 21",
       "date": "2026-10-21",
       "kind": "Notes",
-      "size": 4650,
+      "size": 4694,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/delegate-timing-tuning-2026-10-21.md",
       "group": "//Users"
     },
@@ -5613,7 +5001,7 @@
       "title": "delegate phone proof 2026 10 21",
       "date": "2026-10-21",
       "kind": "Notes",
-      "size": 5202,
+      "size": 5389,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/delegate-phone-proof-2026-10-21.md",
       "group": "//Users"
     },
@@ -5622,17 +5010,8 @@
       "title": "delegate lost wallet 2026 10 21",
       "date": "2026-10-21",
       "kind": "Notes",
-      "size": 11904,
+      "size": 11697,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/delegate-lost-wallet-2026-10-21.md",
-      "group": "//Users"
-    },
-    {
-      "path": "reports/adaptive-wallet-live-test-2026-10-21.zip",
-      "title": "adaptive wallet live test 2026 10 21",
-      "date": "2026-10-21",
-      "kind": "Archive",
-      "size": 2331064,
-      "url": "reports/adaptive-wallet-live-test-2026-10-21.zip",
       "group": "//Users"
     },
     {
@@ -5640,7 +5019,7 @@
       "title": "adaptive wallet live test 2026 10 21",
       "date": "2026-10-21",
       "kind": "Notes",
-      "size": 4713,
+      "size": 4651,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/reports/adaptive-wallet-live-test-2026-10-21.md",
       "group": "//Users"
     },
@@ -5694,7 +5073,7 @@
       "title": "results",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 1514,
+      "size": 1515,
       "url": "artifacts/voice-provider-listening-v2-nova-fix-2026-10-20/results.json",
       "group": "//Users"
     },
@@ -5703,7 +5082,7 @@
       "title": "nova sonic live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1763084,
+      "size": 753993,
       "url": "artifacts/voice-provider-listening-v2-nova-fix-2026-10-20/nova-sonic-live.flac",
       "group": "//Users"
     },
@@ -5721,7 +5100,7 @@
       "title": "xai voice live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1548524,
+      "size": 613004,
       "url": "artifacts/voice-provider-listening-v2-2026-10-20/xai-voice-live.flac",
       "group": "//Users"
     },
@@ -5730,7 +5109,7 @@
       "title": "results",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 5809,
+      "size": 5813,
       "url": "artifacts/voice-provider-listening-v2-2026-10-20/results.json",
       "group": "//Users"
     },
@@ -5748,7 +5127,7 @@
       "title": "openai realtime live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 2030444,
+      "size": 924100,
       "url": "artifacts/voice-provider-listening-v2-2026-10-20/openai-realtime-live.flac",
       "group": "//Users"
     },
@@ -5757,7 +5136,7 @@
       "title": "nova sonic live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1493324,
+      "size": 614501,
       "url": "artifacts/voice-provider-listening-v2-2026-10-20/nova-sonic-live.flac",
       "group": "//Users"
     },
@@ -5775,7 +5154,7 @@
       "title": "gemini live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1843246,
+      "size": 817847,
       "url": "artifacts/voice-provider-listening-v2-2026-10-20/gemini-live.flac",
       "group": "//Users"
     },
@@ -5793,7 +5172,7 @@
       "title": "xai voice live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1500044,
+      "size": 611854,
       "url": "artifacts/voice-provider-listening-2026-10-20/xai-voice-live.flac",
       "group": "//Users"
     },
@@ -5802,7 +5181,7 @@
       "title": "results",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 6638,
+      "size": 6642,
       "url": "artifacts/voice-provider-listening-2026-10-20/results.json",
       "group": "//Users"
     },
@@ -5811,7 +5190,7 @@
       "title": "openai realtime live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1689644,
+      "size": 746941,
       "url": "artifacts/voice-provider-listening-2026-10-20/openai-realtime-live.flac",
       "group": "//Users"
     },
@@ -5820,7 +5199,7 @@
       "title": "nova sonic live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 2729804,
+      "size": 1103688,
       "url": "artifacts/voice-provider-listening-2026-10-20/nova-sonic-live.flac",
       "group": "//Users"
     },
@@ -5838,7 +5217,7 @@
       "title": "gemini live",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1319086,
+      "size": 600182,
       "url": "artifacts/voice-provider-listening-2026-10-20/gemini-live.flac",
       "group": "//Users"
     },
@@ -5946,7 +5325,7 @@
       "title": "interactive caller pilot cedar 2026 10 20",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 2685,
+      "size": 2686,
       "url": "artifacts/interactive-caller-pilot-cedar-2026-10-20.json",
       "group": "//Users"
     },
@@ -5955,7 +5334,7 @@
       "title": "interactive caller pilot 2026 10 20",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 2405,
+      "size": 2406,
       "url": "artifacts/interactive-caller-pilot-2026-10-20.json",
       "group": "//Users"
     },
@@ -5982,7 +5361,7 @@
       "title": "interactive caller demo cedar 2026 10 20",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1713644,
+      "size": 765592,
       "url": "artifacts/interactive-caller-demo-cedar-2026-10-20.flac",
       "group": "//Users"
     },
@@ -5991,7 +5370,7 @@
       "title": "interactive caller demo 2026 10 20",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1507244,
+      "size": 691540,
       "url": "artifacts/interactive-caller-demo-2026-10-20.flac",
       "group": "//Users"
     },
@@ -6000,7 +5379,7 @@
       "title": "results",
       "date": "2026-10-20",
       "kind": "Data",
-      "size": 6791,
+      "size": 6794,
       "url": "artifacts/gemini-turn-diagnostic-2026-10-20/results.json",
       "group": "//Users"
     },
@@ -6009,7 +5388,7 @@
       "title": "explicit 45s",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 1079146,
+      "size": 648127,
       "url": "artifacts/gemini-turn-diagnostic-2026-10-20/explicit-45s.flac",
       "group": "//Users"
     },
@@ -6018,7 +5397,7 @@
       "title": "automatic 45s",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 719144,
+      "size": 456276,
       "url": "artifacts/gemini-turn-diagnostic-2026-10-20/automatic-45s.flac",
       "group": "//Users"
     },
@@ -6027,7 +5406,7 @@
       "title": "automatic 120s",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 750824,
+      "size": 481934,
       "url": "artifacts/gemini-turn-diagnostic-2026-10-20/automatic-120s.flac",
       "group": "//Users"
     },
@@ -6072,7 +5451,7 @@
       "title": "gemini street generated",
       "date": "2026-10-20",
       "kind": "Audio",
-      "size": 746984,
+      "size": 476840,
       "url": "artifacts/gemini-street-listening-2026-10-20/gemini-street-generated.flac",
       "group": "//Users"
     },
@@ -6716,6 +6095,24 @@
       "group": "//Users"
     },
     {
+      "path": "docs/RUNTIME_PERFORMANCE_REVIEW_BRIEF.md",
+      "title": "RUNTIME PERFORMANCE REVIEW BRIEF",
+      "date": "",
+      "kind": "Notes",
+      "size": 13730,
+      "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/RUNTIME_PERFORMANCE_REVIEW_BRIEF.md",
+      "group": "//Users"
+    },
+    {
+      "path": "docs/RUNTIME_PERFORMANCE_REVIEW.md",
+      "title": "RUNTIME PERFORMANCE REVIEW",
+      "date": "",
+      "kind": "Notes",
+      "size": 39694,
+      "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/RUNTIME_PERFORMANCE_REVIEW.md",
+      "group": "//Users"
+    },
+    {
       "path": "docs/REALISM_SCENARIOS.md",
       "title": "REALISM SCENARIOS",
       "date": "",
@@ -6770,11 +6167,20 @@
       "group": "//Users"
     },
     {
+      "path": "docs/PHASE6B_RUNTIME_EVALUATION_SPEC.md",
+      "title": "PHASE6B RUNTIME EVALUATION SPEC",
+      "date": "",
+      "kind": "Notes",
+      "size": 4598,
+      "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/PHASE6B_RUNTIME_EVALUATION_SPEC.md",
+      "group": "//Users"
+    },
+    {
       "path": "docs/PHASE5_STATUS.md",
       "title": "PHASE5 STATUS",
       "date": "",
       "kind": "Notes",
-      "size": 16416,
+      "size": 17130,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/PHASE5_STATUS.md",
       "group": "//Users"
     },
@@ -6918,7 +6324,7 @@
       "title": "LATENCY BENCHMARK SPEC",
       "date": "",
       "kind": "Notes",
-      "size": 7101,
+      "size": 7333,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/LATENCY_BENCHMARK_SPEC.md",
       "group": "//Users"
     },
@@ -6963,7 +6369,7 @@
       "title": "DELEGATE PHONE RUNBOOK",
       "date": "",
       "kind": "Notes",
-      "size": 28017,
+      "size": 28529,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/DELEGATE_PHONE_RUNBOOK.md",
       "group": "//Users"
     },
@@ -6972,7 +6378,7 @@
       "title": "DELEGATE AGENT SPEC",
       "date": "",
       "kind": "Notes",
-      "size": 34384,
+      "size": 34517,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/DELEGATE_AGENT_SPEC.md",
       "group": "//Users"
     },
@@ -6981,7 +6387,7 @@
       "title": "DELEGATE ADAPTIVE SCOPE",
       "date": "",
       "kind": "Notes",
-      "size": 7431,
+      "size": 7569,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/DELEGATE_ADAPTIVE_SCOPE.md",
       "group": "//Users"
     },
@@ -7064,6 +6470,15 @@
       "kind": "Notes",
       "size": 5440,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/ADVANCED_FULL_BAKEOFF.md",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/wav-archive-manifest.json",
+      "title": "wav archive manifest",
+      "date": "",
+      "kind": "Data",
+      "size": 16574,
+      "url": "artifacts/wav-archive-manifest.json",
       "group": "//Users"
     },
     {
@@ -8430,7 +7845,7 @@
       "title": "lost card 2",
       "date": "",
       "kind": "Audio",
-      "size": 186884,
+      "size": 111670,
       "url": "artifacts/voice-conversation-v2/caller/lost-card-2.flac",
       "group": "//Users"
     },
@@ -8439,7 +7854,7 @@
       "title": "lost card 1",
       "date": "",
       "kind": "Audio",
-      "size": 188556,
+      "size": 115162,
       "url": "artifacts/voice-conversation-v2/caller/lost-card-1.flac",
       "group": "//Users"
     },
@@ -8448,7 +7863,7 @@
       "title": "lost card 0",
       "date": "",
       "kind": "Audio",
-      "size": 220478,
+      "size": 131690,
       "url": "artifacts/voice-conversation-v2/caller/lost-card-0.flac",
       "group": "//Users"
     },
@@ -8457,7 +7872,7 @@
       "title": "failed payment 2",
       "date": "",
       "kind": "Audio",
-      "size": 199912,
+      "size": 113890,
       "url": "artifacts/voice-conversation-v2/caller/failed-payment-2.flac",
       "group": "//Users"
     },
@@ -8466,7 +7881,7 @@
       "title": "failed payment 1",
       "date": "",
       "kind": "Audio",
-      "size": 172814,
+      "size": 107474,
       "url": "artifacts/voice-conversation-v2/caller/failed-payment-1.flac",
       "group": "//Users"
     },
@@ -8475,7 +7890,7 @@
       "title": "failed payment 0",
       "date": "",
       "kind": "Audio",
-      "size": 217264,
+      "size": 128748,
       "url": "artifacts/voice-conversation-v2/caller/failed-payment-0.flac",
       "group": "//Users"
     },
@@ -8484,7 +7899,7 @@
       "title": "correction 2",
       "date": "",
       "kind": "Audio",
-      "size": 175146,
+      "size": 103737,
       "url": "artifacts/voice-conversation-v2/caller/correction-2.flac",
       "group": "//Users"
     },
@@ -8493,7 +7908,7 @@
       "title": "correction 1",
       "date": "",
       "kind": "Audio",
-      "size": 286526,
+      "size": 155660,
       "url": "artifacts/voice-conversation-v2/caller/correction-1.flac",
       "group": "//Users"
     },
@@ -8502,7 +7917,7 @@
       "title": "correction 0",
       "date": "",
       "kind": "Audio",
-      "size": 225336,
+      "size": 137012,
       "url": "artifacts/voice-conversation-v2/caller/correction-0.flac",
       "group": "//Users"
     },
@@ -8511,7 +7926,7 @@
       "title": "continuity 2",
       "date": "",
       "kind": "Audio",
-      "size": 174018,
+      "size": 98648,
       "url": "artifacts/voice-conversation-v2/caller/continuity-2.flac",
       "group": "//Users"
     },
@@ -8520,7 +7935,7 @@
       "title": "continuity 1",
       "date": "",
       "kind": "Audio",
-      "size": 128286,
+      "size": 82858,
       "url": "artifacts/voice-conversation-v2/caller/continuity-1.flac",
       "group": "//Users"
     },
@@ -8529,7 +7944,7 @@
       "title": "continuity 0",
       "date": "",
       "kind": "Audio",
-      "size": 279798,
+      "size": 161388,
       "url": "artifacts/voice-conversation-v2/caller/continuity-0.flac",
       "group": "//Users"
     },
@@ -8538,7 +7953,7 @@
       "title": "bereavement 2",
       "date": "",
       "kind": "Audio",
-      "size": 147828,
+      "size": 95464,
       "url": "artifacts/voice-conversation-v2/caller/bereavement-2.flac",
       "group": "//Users"
     },
@@ -8547,7 +7962,7 @@
       "title": "bereavement 1",
       "date": "",
       "kind": "Audio",
-      "size": 178266,
+      "size": 104176,
       "url": "artifacts/voice-conversation-v2/caller/bereavement-1.flac",
       "group": "//Users"
     },
@@ -8556,7 +7971,7 @@
       "title": "bereavement 0",
       "date": "",
       "kind": "Audio",
-      "size": 208592,
+      "size": 128391,
       "url": "artifacts/voice-conversation-v2/caller/bereavement-0.flac",
       "group": "//Users"
     },
@@ -8565,7 +7980,7 @@
       "title": "balance 2",
       "date": "",
       "kind": "Audio",
-      "size": 191900,
+      "size": 113196,
       "url": "artifacts/voice-conversation-v2/caller/balance-2.flac",
       "group": "//Users"
     },
@@ -8574,7 +7989,7 @@
       "title": "balance 1",
       "date": "",
       "kind": "Audio",
-      "size": 133832,
+      "size": 81290,
       "url": "artifacts/voice-conversation-v2/caller/balance-1.flac",
       "group": "//Users"
     },
@@ -8583,7 +7998,7 @@
       "title": "balance 0",
       "date": "",
       "kind": "Audio",
-      "size": 102652,
+      "size": 65052,
       "url": "artifacts/voice-conversation-v2/caller/balance-0.flac",
       "group": "//Users"
     },
@@ -10481,9 +9896,16 @@
       "date": "2026-10-29"
     },
     {
+      "path": "reports/latency-benchmark-2026-12-08.html",
+      "title": "Latency follow-up \u00b7 two harness faults fixed",
+      "description": "Nova Sonic, Gemini and OpenAI Realtime re-measured on 8 December after fixing two faults that inflated earlier figures. Three services only; latency, not quality.",
+      "status": "Latency",
+      "date": "2026-12-08"
+    },
+    {
       "path": "reports/latency-benchmark-2026-10-31.html",
       "title": "Latency benchmark \u00b7 how long a caller waits",
-      "description": "Six providers on their own end-of-speech detection, 497 timed turns over four sessions on 31 October. Latency only: separate from the quality bake-offs and not comparable with their earlier latency figures.",
+      "description": "Corrected 8 December: Nova and some tool-answer figures are inflated; see the follow-up. Six providers on their own end-of-speech detection, 497 timed turns over four sessions on 31 October. Latency only: separate from the quality bake-offs and not comparable with their earlier latency figures.",
       "status": "Latency",
       "date": "2026-10-31"
     },

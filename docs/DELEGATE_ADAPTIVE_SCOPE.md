@@ -1,5 +1,7 @@
 # Adaptive, goal-based telephone delegate — scope and implementation status
 
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
 User clarification, 21 October 2026: the delegate must pursue a goal and adapt to the conversation without asking the operator to prescribe each answer. Sharing the present recordings does not establish that this behaviour is implemented.
 
 ## Implementation update
@@ -55,4 +57,4 @@ If an operator response is necessary, prefer a bounded pause/resume mechanism wh
 
 ## Current evidence and delivery boundary
 
-The [shareable recording package](../reports/recordings/lost-wallet-2026-10-21/README.md) contains both audio tracks, a playback page, independent remote transcript, local manifest and event ledger. Its events demonstrate the transport and the old fixed-phrase limitation. The implementation update above does not change that historical evidence or mark the complete acceptance list, generalised mandate or pause/resume facility complete.
+The recording package (since withdrawn) contained both audio tracks, a playback page, independent remote transcript, local manifest and event ledger. Its events demonstrate the transport and the old fixed-phrase limitation. The implementation update above does not change that historical evidence or mark the complete acceptance list, generalised mandate or pause/resume facility complete.

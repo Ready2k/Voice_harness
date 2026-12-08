@@ -3,14 +3,18 @@ WORKDIR /probe
 COPY scripts/probe/package.json scripts/probe/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM mirror.gcr.io/library/python:3.13.18-slim-bookworm@sha256:281d39ff02e3b389401586134ff9e6572954687822a58055ec07a60ded4e0b7f AS base
+FROM mirror.gcr.io/library/python:3.13.18-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src
 WORKDIR /app
 COPY requirements.lock ./requirements.lock
-RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+# Debian fixes not yet in the pinned base image; drop once a newer digest includes them.
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade \
+    libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g && rm -rf /var/lib/apt/lists/*
+# pip is removed once it has installed the lock: nothing needs it at runtime and it vendors its own libraries.
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock && pip uninstall -y pip
 RUN groupadd --gid 10001 harness && useradd --uid 10001 --gid harness --create-home harness \
     && mkdir -p /data && chown harness:harness /data
 COPY --chown=harness:harness src/ ./src/

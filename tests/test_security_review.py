@@ -131,6 +131,30 @@ class WebSocketTests(Base):
             self.assertEqual(codes, {200, 429})
 
 
+class TelephoneArtifactTests(Base):
+    CALL = "/api/v1/telephone/" + "a" * 32
+    SPEECH = ("remote.wav", "sent.wav", "conversation.wav", "remote-transcript.txt", "events.jsonl")
+
+    def setUp(self):
+        super().setUp()
+        evidence = self.root / "telephone-calls" / ("a" * 32) / "evidence"
+        evidence.mkdir(parents=True)
+        for name in self.SPEECH + ("manifest.json", "summary.json"):
+            (evidence / name).write_text("{}")
+
+    def test_reviewer_cannot_see_or_fetch_call_speech(self):
+        reviewer = {"Authorization": "Bearer rev"}
+        with TestClient(self.app) as client:
+            for view in (client.get(self.CALL, headers=reviewer).json(),
+                         client.get("/api/v1/telephone", headers=reviewer).json()["items"][0]):
+                self.assertEqual(sorted(view["artifacts"]), ["manifest.json", "summary.json"])
+            for name in self.SPEECH:
+                self.assertEqual(client.get(f"{self.CALL}/artifacts/{name}", headers=reviewer).status_code, 404, name)
+                self.assertEqual(client.get(f"{self.CALL}/artifacts/{name}", headers=OPERATOR).status_code, 200, name)
+            self.assertEqual(client.get(f"{self.CALL}/artifacts/summary.json", headers=reviewer).status_code, 200)
+            self.assertEqual(client.get("/api/v1/telephone/configuration", headers=reviewer).status_code, 403)
+
+
 class DownloadTests(Base):
     def test_export_filename_cannot_carry_header_or_path_injection(self):
         with TestClient(self.app) as client:

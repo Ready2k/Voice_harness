@@ -1,5 +1,7 @@
 # Delegate telephone transport proof — 21 October 2026
 
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
 ## Finding
 
 Live telephone audio, agent-driven DTMF, reconnection and approved spoken output were exercised against the operator-authorised automated test line. The balance lookup is **incomplete**, because after accepting `990022` the IVR requires an additional sub-test number that the operator has not yet supplied. No balance was obtained or invented.

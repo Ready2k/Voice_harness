@@ -1,5 +1,7 @@
 # Delegate telephone pilot
 
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
 Telephone now offers **Gated** (the default) and **Native S2S** speech delivery. The examples below retain the default gated delivery; see **Native S2S versus gated speech** for the new mode and its evidence limitations.
 
 This CLI pilot implements the first voice/DTMF transport experiment from [the delegate spec](DELEGATE_AGENT_SPEC.md). It does not expose the harness's operator API or change existing banking evaluations. The operator GUI now wraps this runner; it is not a general login agent.
@@ -107,7 +109,7 @@ Older recordings without per-frame capture timing can be reconstructed from stre
 PYTHONPATH=src .venv/bin/python scripts/render_call_review.py PATH_TO_EVIDENCE_DIRECTORY
 ```
 
-For the first reconstruction, `--speech-cache .local/delegate-speech-cache` can recover utterance lengths from approved PCM hashes. The saved alignment allows subsequent rendering without the cache. Rendering preserves the source WAVs, ledger and original manifest and creates a separate derived manifest. The [shared recording package](../reports/recordings/lost-wallet-2026-10-21/README.md) includes this additional view.
+For the first reconstruction, `--speech-cache .local/delegate-speech-cache` can recover utterance lengths from approved PCM hashes. The saved alignment allows subsequent rendering without the cache. Rendering preserves the source WAVs, ledger and original manifest and creates a separate derived manifest. The shared recording package (withdrawn) includes this additional view.
 
 The runner verifies the local evidence binding at exit. To verify again:
 
@@ -178,3 +180,9 @@ Native playback has a bounded local queue (20 seconds of 20 ms frames, at most 1
 
 
 Native output identity is checked against the existing adapter normalisation: OpenAI and xAI preserve `response.output_audio.delta.item_id`; Nova preserves `audioOutput.contentId`; Gemini and ElevenLabs generate monotonic `turn_N` IDs. Offline tests exercise each raw event shape and verify that its normalised audio is accepted. The common `AudioOut` schema permits a missing ID, and older sanitised Nova probe fixtures omit IDs; those events are explicitly unsupported by native Telephone playback and stop with `INVALID_NATIVE_AUDIO` before forwarding. No identity is guessed and no shared adapter is altered to manufacture one. These offline shape checks do not establish that every deployed provider version always includes its expected ID.
+
+## Access limits
+
+- Set `VOICE_HARNESS_TELEPHONE_ALLOWED_DESTINATIONS` (comma-separated numbers) to limit what the API may dial. Unset, the API dials any number the operator enters. The command-line runner is not limited by it.
+- The reviewer token can read a call's `summary.json` and `manifest.json` only. Audio, transcripts and the event log need the operator token.
+- The demo page prefills destination and routing codes from `VOICE_HARNESS_TELEPHONE_SCENARIO_DEFAULTS` in `.env`: JSON keyed by scenario, each with `destination`, `route_id` and `subtest_id`. Keep real values there, not in tracked files.

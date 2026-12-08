@@ -1,8 +1,10 @@
 # Delegate agent demo — voice, DTMF, API and browser
 
+> Telephone numbers and routing codes in this document are placeholders. The real test line details and the call recordings were withdrawn from the public repository on 8 December 2026.
+
 Status: proposed implementation specification v0.2, 19 October 2026. No runtime integration is implemented by this document.
 
-User clarification, 21 October 2026: the intended delegate is **adaptive and goal-based**. It must choose routine conversational steps and answer from the task context without asking the operator to script every turn. The fixed-phrase transport pilot does not meet that requirement. See [adaptive scope and acceptance criteria](DELEGATE_ADAPTIVE_SCOPE.md); the [shared recording package](../reports/recordings/lost-wallet-2026-10-21/README.md) demonstrates the current capability and limits.
+User clarification, 21 October 2026: the intended delegate is **adaptive and goal-based**. It must choose routine conversational steps and answer from the task context without asking the operator to script every turn. The fixed-phrase transport pilot does not meet that requirement. See [adaptive scope and acceptance criteria](DELEGATE_ADAPTIVE_SCOPE.md); the shared recording package (withdrawn) demonstrates the current capability and limits.
 
 Implementation update, 21 October 2026: a bounded CLI telephone pilot is implemented in `telephony_demo.py` and `scripts/delegate_phone_demo.py`; see [the runbook](DELEGATE_PHONE_RUNBOOK.md) and [live proof report](../reports/delegate-phone-proof-2026-10-21.md). Following explicit user approval for the tunnel/AI/ASR data flow, a live call received remote audio, let the agent send `990022`, reconnected on the same CallSid and sent approved spoken phrases with playback acknowledgements. The IVR read back the accepted ID, then requested a sub-test number that has not yet been supplied, so the balance task remains incomplete. Sixteen offline telephony checks currently pass, including a missing-sub-test stop rule and optional operator-bound sub-test DTMF. This pilot is not the complete specification: the general setup UI, arbitrary credential-based scenarios, adaptive speech-release integration, independent platform oracle and signed evaluation exports remain future work.
 
