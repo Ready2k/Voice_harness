@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from voice_harness import load_test
+from voice_harness.benchmark import measured_seconds
 
 
 def step(sessions, p95):
@@ -42,6 +43,12 @@ class Run(unittest.TestCase):
         record = result["steps"][0]
         self.assertAlmostEqual(record["throughput_turns_s"] / record["offered_turns_s"], 1.0, delta=0.07)
         self.assertLess(record["measured_seconds"], record["elapsed_seconds"])
+
+    def test_reference_benchmark_rate_uses_only_the_measured_slots(self):
+        keeping_up = [{"start_ns": i * 20_000_000, "end_ns": i * 20_000_000 + 1_000_000} for i in range(10, 60)]
+        self.assertAlmostEqual(len(keeping_up) / measured_seconds(keeping_up, 20), 50.0)
+        behind = [*keeping_up[:-1], {"start_ns": 59 * 20_000_000, "end_ns": 2_200_000_000}]
+        self.assertAlmostEqual(measured_seconds(behind, 20), 2.0)
 
 
 if __name__ == "__main__":

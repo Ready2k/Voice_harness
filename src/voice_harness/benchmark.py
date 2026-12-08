@@ -37,6 +37,15 @@ def distribution(values):
     }
 
 
+def measured_seconds(observations, pace_ms):
+    """Wall time of the measured observations only, so warm-up is excluded from the time as well as the count.
+
+    Each observation occupies at least its pacing slot, and longer when the harness falls behind."""
+    slot = pace_ms * 1_000_000
+    end = max(max(o["end_ns"], o["start_ns"] + slot) for o in observations)
+    return (end - min(o["start_ns"] for o in observations)) / 1e9
+
+
 def benchmark(output, observations=1000, database_url=None, pace_ms=20):
     if observations < 1000:
         raise ValueError("BASELINE_REQUIRES_1000_OBSERVATIONS")
@@ -203,6 +212,7 @@ def benchmark(output, observations=1000, database_url=None, pace_ms=20):
                         name: [v for result, _, _, _ in results for v in result[name]]
                         for name in results[0][0]
                     }
+                    measured = measured_seconds([o for result in results for o in result[3]], pace_ms)
                     records.append(
                         {
                             "sessions": concurrency,
@@ -220,8 +230,9 @@ def benchmark(output, observations=1000, database_url=None, pace_ms=20):
                             "observations": [
                                 o for result in results for o in result[3]
                             ],
+                            "measured_seconds": measured,
                             "throughput_observations_s": len(combined["total_path"])
-                            / elapsed,
+                            / measured,
                             "timeouts": 0,
                             "failures": 0,
                             "exclusions": [],
@@ -253,7 +264,7 @@ def benchmark(output, observations=1000, database_url=None, pace_ms=20):
 
         output_data = {
             "schema_version": "0.3",
-            "benchmark_version": "phase1-reference-v1",
+            "benchmark_version": "phase1-reference-v2",
             "status": "measured_microbenchmark",
             "environment": {
                 "platform": platform.platform(),

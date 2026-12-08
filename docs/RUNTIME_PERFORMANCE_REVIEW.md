@@ -3,7 +3,7 @@
 Date: 2026-12-08. Code reviewed: `main` at `17bce79`. Brief: `docs/RUNTIME_PERFORMANCE_REVIEW_BRIEF.md`.
 No production code was changed by the review. No paid provider calls were made.
 
-**Update, 2026-12-08, after the review:** F1, F7 and the load-test half of F2 are fixed in the working tree, with tests. The findings below describe the code at `17bce79`. With the fix, Nova's end-of-speech lag is about 21 ms from 1 to 8 s of speech **[M]**; it is not yet confirmed live. `benchmark.py` still has the F2 pattern.
+**Update, 2026-12-08, after the review:** F1, F7 and the load-test half of F2 are fixed in the working tree, with tests. The findings below describe the code at `17bce79`. With the fix, Nova's end-of-speech lag is about 21 ms from 1 to 8 s of speech **[M]**; it is not yet confirmed live. The same pattern in `benchmark.py` is fixed too (`phase1-reference-v2`).
 
 **Evidence tags used for every performance figure**
 
