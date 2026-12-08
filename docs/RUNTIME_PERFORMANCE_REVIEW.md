@@ -11,6 +11,20 @@ No production code was changed by the review. No paid provider calls were made.
 
 **The check work also found a fault introduced by the tool-call fix above:** ElevenLabs started its silence feed as speech ended, while the runner was still streaming trailing silence, so it received about twice real time. That could make its first-audio time look better. It is fixed. The 8 December re-run did not include ElevenLabs, so no published figure is affected.
 
+**Further update, 2026-12-08: F6 and F8 are improved; F5 is only partly addressed.** A commit now rewrites run state and projection rows only when they changed, the chain head is read once per commit, and the audio WebSocket checks the ledger every 50 ms (and after each control message) instead of before every frame. Evidence format, gate logic and contracts are unchanged. Single runs on the same host and method as section 5 **[M]**:
+
+| Measure | Before | After |
+|---|---:|---:|
+| WebSocket, 16 sessions: round trip p95 | 1,014 ms | 8 ms |
+| WebSocket, 24 sessions: frames accepted / p95 | 54% / 1,809 ms | 100% / 21 ms |
+| Turn path, 36 sessions: delivered / offered | 89% | 98% |
+| Turn path, 50 sessions: delivered / offered | 60% | 73% |
+| Live replay, 6 runs: longest loop stall, SQLite / PostgreSQL | 184 / 195 ms | 132 / 146 ms |
+| Live replay, 24 runs: longest loop stall, SQLite / PostgreSQL | 626 / 1,013 ms | 548 / 331 ms |
+
+- **Cost:** at 5 and 10 WebSocket sessions the median round trip rose from about 3 ms to 6-8 ms (three alternating runs of the poll change). Keeping the CPUs busy closed about half the gap; the rest is unexplained. A release or stop raised from outside the socket now arrives within 50 ms rather than at the next frame.
+- **F5 remains open.** Stalls still exceed the section 16 bounds (100 ms at 6 runs, 250 ms at 24). On SQLite the loop threads queue on the one in-process lock (`Database.connection`); on PostgreSQL they wait on synchronous statements. The remaining large cost is held audio in run state (F3), which the review's earlier trial showed roughly halves SQLite stalls. SQLite write-ahead logging was tried and made stalls worse. A writer thread was not built: assessment, release and interruption rely on running without interleaving on the loop, so moving them needs its own design.
+
 **Evidence tags used for every performance figure**
 
 | Tag | Meaning |

@@ -155,15 +155,17 @@ class Database:
             ).fetchone()
             if row is None:
                 raise KeyError("RUN_NOT_FOUND")
-            state = copy.deepcopy(self.decoded(row["payload"]))
+            state = self.decoded(row["payload"])  # decoded for this transaction alone
+            stored, before = _projections(state), copy.deepcopy(state)  # shares the strings, so cheap beside encoding them
             transaction = RunTransaction(self, db, run_id, state)
             yield transaction
             if self.fail_writes:
                 raise OSError("EVIDENCE_UNAVAILABLE")
-            db.execute(
-                "UPDATE harness_runs SET state=?, payload=? WHERE run_id=?",
-                (state["state"], self.encoded(state), run_id),
-            )
+            if state != before:  # most commits only append evidence; rewriting held audio for those is the costly part
+                db.execute(
+                    "UPDATE harness_runs SET state=?, payload=? WHERE run_id=?",
+                    (state["state"], self.encoded(state), run_id),
+                )
             db.execute(
                 "INSERT INTO harness_sessions VALUES (?, ?, ?, ?, ?) ON CONFLICT(session_id) DO UPDATE SET identity_state=excluded.identity_state, identity_version=excluded.identity_version, identity_expires=excluded.identity_expires",
                 (
@@ -174,46 +176,31 @@ class Database:
                     state["identity_expires"],
                 ),
             )
-            for call_id, call in state["calls"].items():
-                db.execute(
-                    "INSERT INTO harness_outbox VALUES (?, ?, ?, ?) ON CONFLICT(run_id, call_id) DO UPDATE SET state=excluded.state",
-                    (run_id, call_id, call["request_hash"], call["state"]),
-                )
-                db.execute(
-                    "INSERT INTO harness_tool_calls VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(run_id, call_id) DO UPDATE SET state=excluded.state, result=excluded.result",
-                    (
-                        run_id,
-                        call_id,
-                        run_id + ":" + call_id,
-                        call["request_hash"],
-                        call["state"],
-                        self.encoded(call["result"]),
-                    ),
-                )
-            for unit_id, unit in state["units"].items():
-                db.execute(
-                    "INSERT INTO harness_approval_units VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(unit_id) DO UPDATE SET state=excluded.state, assessment_epoch=excluded.assessment_epoch",
-                    (
-                        unit_id,
-                        run_id,
-                        unit["state"],
-                        unit["audio_sha256"],
-                        unit["generation_epoch"],
-                        unit["assessment_epoch"],
-                        unit["end_sample"],
-                    ),
-                )
-            for confirmation_id, confirmation in state["confirmations"].items():
-                db.execute(
-                    "INSERT INTO harness_confirmations VALUES (?, ?, ?, ?, ?) ON CONFLICT(confirmation_id) DO UPDATE SET consumed=excluded.consumed",
-                    (
-                        confirmation_id,
-                        run_id,
-                        confirmation["hash"],
-                        confirmation["expires_at"],
-                        int(confirmation["consumed"]),
-                    ),
-                )
+            # Projection rows are written only here, so a row whose values did not change is already stored.
+            for key, row in _projections(state).items():
+                if stored.get(key) == row:
+                    continue
+                kind, item_id = key
+                if kind == "call":
+                    request_hash, call_state, result = row
+                    db.execute(
+                        "INSERT INTO harness_outbox VALUES (?, ?, ?, ?) ON CONFLICT(run_id, call_id) DO UPDATE SET state=excluded.state",
+                        (run_id, item_id, request_hash, call_state),
+                    )
+                    db.execute(
+                        "INSERT INTO harness_tool_calls VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(run_id, call_id) DO UPDATE SET state=excluded.state, result=excluded.result",
+                        (run_id, item_id, run_id + ":" + item_id, request_hash, call_state, self.encoded(json.loads(result))),
+                    )
+                elif kind == "unit":
+                    db.execute(
+                        "INSERT INTO harness_approval_units VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(unit_id) DO UPDATE SET state=excluded.state, assessment_epoch=excluded.assessment_epoch",
+                        (item_id, run_id, *row),
+                    )
+                else:
+                    db.execute(
+                        "INSERT INTO harness_confirmations VALUES (?, ?, ?, ?, ?) ON CONFLICT(confirmation_id) DO UPDATE SET consumed=excluded.consumed",
+                        (item_id, run_id, *row),
+                    )
 
     def get(self, run_id):
         with self.connection() as db:
@@ -226,15 +213,37 @@ class Database:
 
     def events(self, run_id, after=0, limit=None):
         with self.connection() as db:
-            sql = "SELECT payload FROM harness_events WHERE run_id=? AND sequence>? ORDER BY sequence"
-            parameters = [run_id, after]
-            if limit is not None:
-                sql += " LIMIT ?"
-                parameters.append(limit)
-            return [
-                self.decoded(r["payload"])
-                for r in db.execute(sql, parameters).fetchall()
-            ]
+            return self._events(db, run_id, after, limit)
+
+    def _events(self, db, run_id, after, limit):
+        sql = "SELECT payload FROM harness_events WHERE run_id=? AND sequence>? ORDER BY sequence"
+        parameters = [run_id, after]
+        if limit is not None:
+            sql += " LIMIT ?"
+            parameters.append(limit)
+        return [self.decoded(r["payload"]) for r in db.execute(sql, parameters).fetchall()]
+
+    def changes(self, run_id, after, limit):
+        """New events, then the current state, over one connection."""
+        with self.connection() as db:
+            events = self._events(db, run_id, after, limit)
+            row = db.execute("SELECT payload FROM harness_runs WHERE run_id=?", (run_id,)).fetchone()
+            if row is None:
+                raise KeyError("RUN_NOT_FOUND")
+            return events, self.decoded(row["payload"])
+
+
+def _projections(state):
+    """The values each call, approval unit and confirmation contributes to its relational row, as comparable copies."""
+    rows = {}
+    for call_id, call in state["calls"].items():
+        rows["call", call_id] = (call["request_hash"], call["state"], json.dumps(call["result"], sort_keys=True, allow_nan=False))
+    for unit_id, unit in state["units"].items():
+        rows["unit", unit_id] = (unit["state"], unit["audio_sha256"], unit["generation_epoch"], unit["assessment_epoch"],
+                                 unit["end_sample"])
+    for confirmation_id, confirmation in state["confirmations"].items():
+        rows["confirmation", confirmation_id] = (confirmation["hash"], confirmation["expires_at"], int(confirmation["consumed"]))
+    return rows
 
 
 class _Connection:
@@ -250,6 +259,7 @@ class _Connection:
 class RunTransaction:
     def __init__(self, database, db, run_id, state):
         self.database, self.db, self.run_id, self.state = database, db, run_id, state
+        self._head = None  # (sequence, event_hash) of this transaction's latest event; the run is locked until commit
 
     def event(self, source, kind, content, *, causes=()):
         if self.database.fail_writes:
@@ -285,14 +295,15 @@ class RunTransaction:
                 is None
             ):
                 raise ValueError("INVALID_EVIDENCE_REFERENCE")
-        last = self.db.execute(
-            "SELECT sequence, payload FROM harness_events WHERE run_id=? ORDER BY sequence DESC LIMIT 1",
-            (self.run_id,),
-        ).fetchone()
-        sequence = last["sequence"] + 1 if last else 1
-        previous = (
-            self.database.decoded(last["payload"])["event_hash"] if last else None
-        )
+        if self._head is None:
+            last = self.db.execute(
+                "SELECT sequence, payload FROM harness_events WHERE run_id=? ORDER BY sequence DESC LIMIT 1",
+                (self.run_id,),
+            ).fetchone()
+            self._head = (
+                (last["sequence"], self.database.decoded(last["payload"])["event_hash"]) if last else (0, None)
+            )
+        sequence, previous = self._head[0] + 1, self._head[1]
         for event_id in causes:
             if (
                 self.db.execute(
@@ -334,6 +345,7 @@ class RunTransaction:
                 self.database.encoded(event.to_dict()),
             ),
         )
+        self._head = (sequence, event.event_hash)
         from .relational import project
 
         project(self, event)

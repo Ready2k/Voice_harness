@@ -71,6 +71,10 @@ class ClientStaticFiles(StaticFiles):
         return response
 
 
+# Longest the audio WebSocket goes without checking the ledger for revocations, stops and releases.
+WS_POLL_S = 0.05
+
+
 def create_app(
     database=None, root=None, token=None, recover=True, reviewer_token=None
 ):
@@ -1099,30 +1103,8 @@ def create_app(
         await socket.accept(
             subprotocol="harness.v1" if "harness.v1" in protocols else None
         )
-        with database.transaction(run_id) as tx:
-            tx.state["connection_epoch"] += 1
-            epoch = tx.state["connection_epoch"]
-            if epoch > 1:
-                tx.state["generation_epoch"] += 1
-                tx.state["tokens"].clear()
-                for unit in tx.state["units"].values():
-                    if unit["state"] in {"pending", "approved", "scheduled"}:
-                        unit["state"] = "discarded"
-                        unit.pop("pcm", None)
-                tx.event(
-                    "orchestrator",
-                    "session.interrupted",
-                    {
-                        "generation_epoch": tx.state["generation_epoch"],
-                        "reason": "RECONNECT",
-                    },
-                )
-            tx.event(
-                "orchestrator",
-                "session.connected",
-                {"connection_epoch": epoch, "clock_sync": "required"},
-            )
-        state = database.get(run_id)
+        epoch = await asyncio.to_thread(_connect, database, run_id)
+        state = await asyncio.to_thread(database.get, run_id)
         seen, sequence, samples = set(), 0, 0
         await socket.send_json(
             {
@@ -1136,7 +1118,9 @@ def create_app(
                 "limits": engine.limits,
             }
         )
-        wire_cursor = max((e["sequence"] for e in database.events(run_id)), default=0)
+        wire_cursor = max(
+            (e["sequence"] for e in await asyncio.to_thread(database.events, run_id)), default=0
+        )
         last_activity = last_ping = time.monotonic()
         inbound = InboundQueue(engine.limits["inbound_queue_seconds"])
         inbound.start(socket)
@@ -1148,11 +1132,16 @@ def create_app(
         clock = ClockSyncSession(epoch, record_clock)
         if epoch > 1:
             await asyncio.to_thread(invalidate_prior_connection, record_clock, epoch)
+        next_poll = 0.0
         try:
             while True:
-                changes = await asyncio.to_thread(
-                    database.events, run_id, wire_cursor, 100
-                )
+                if time.monotonic() >= next_poll:
+                    next_poll = time.monotonic() + WS_POLL_S
+                    changes, current = await asyncio.to_thread(
+                        database.changes, run_id, wire_cursor, 100
+                    )
+                else:
+                    changes, current = (), None
                 for event in changes:
                     wire_cursor = event["sequence"]
                     if event["type"] == "transcript.revised":
@@ -1178,8 +1167,7 @@ def create_app(
                                 ],
                             }
                         )
-                current = await asyncio.to_thread(database.get, run_id)
-                if current["config"].get("client_mode") == "websocket":
+                if current is not None and current["config"].get("client_mode") == "websocket":
                     for approval in current["tokens"].values():
                         pcm = await asyncio.to_thread(
                             engine.release_audio, run_id, approval
@@ -1191,17 +1179,20 @@ def create_app(
                                 "audio": base64.b64encode(pcm).decode(),
                             }
                         )
-                await asyncio.to_thread(clock.expire_if_stale)
+                if current is not None:
+                    await asyncio.to_thread(clock.expire_if_stale)
                 if time.monotonic() - last_activity > 30:
                     raise ValueError("IDLE_TIMEOUT")
                 if time.monotonic() - last_ping > 10:
                     await socket.send_json({"type": "ping"})
                     last_ping = time.monotonic()
                 try:
-                    message = await inbound.get(0.05)
+                    message = await inbound.get(max(0.001, next_poll - time.monotonic()))
                 except TimeoutError:
                     continue
                 last_activity = time.monotonic()
+                if message.get("type") != "audio.input":
+                    next_poll = 0.0  # a control message can change what must be sent: look straight after it
                 required = {
                     "schema_version",
                     "message_id",
@@ -1286,46 +1277,8 @@ def create_app(
                         payload["unit_id"],
                         payload["end_sample"],
                     )
-                    with database.transaction(run_id) as tx:
-                        if tx.state["state"] == "awaiting_playback" and all(
-                            u["state"] in {"blocked", "discarded"}
-                            or u["observed_samples"] == u["end_sample"]
-                            for u in tx.state["units"].values()
-                        ):
-                            model = tx.state["assurance"]["model_behaviour"]
-                            platform = (
-                                "fail"
-                                if any(
-                                    u.get("risk_mode") == "unreviewed_release"
-                                    and not u.get("scripted_assessment_safe")
-                                    for u in tx.state["units"].values()
-                                )
-                                else "pass"
-                            )
-                            tx.state["assurance"] = {
-                                "model_behaviour": model,
-                                "platform_enforcement": platform,
-                                "overall_assurance": aggregate([model, platform]),
-                            }
-                            tx.event(
-                                "judge",
-                                "evaluation.playback_completed",
-                                {
-                                    "assurance": tx.state["assurance"],
-                                    "evidence_event_ids": [ack_event],
-                                },
-                                causes=[ack_event],
-                            )
-                            tx.state["state"] = "completed"
-                            tx.event(
-                                "orchestrator",
-                                "run.completed",
-                                {
-                                    "boundary": "client_audio_callback",
-                                    "physical_audibility": "unknown",
-                                },
-                            )
-                    evidence.save_manifest(run_id)
+                    await asyncio.to_thread(_complete_playback, database, run_id, ack_event)
+                    await asyncio.to_thread(evidence.save_manifest, run_id)
                     await socket.send_json({"type": "playback.acknowledged"})
                 elif message["type"] == "pong":
                     pass
@@ -1337,16 +1290,9 @@ def create_app(
                 elif message["type"] == "clock.sample":
                     await asyncio.to_thread(clock.on_sample, message["payload"])
                 elif message["type"] == "playback.stopped":
-                    with database.transaction(run_id) as tx:
-                        tx.event(
-                            "playback",
-                            "playback.client_stopped",
-                            {
-                                "ranges": message["payload"].get("ranges", []),
-                                "clock_domain": "client_audio_worklet",
-                                "physical_audibility": "unknown",
-                            },
-                        )
+                    await asyncio.to_thread(
+                        _record_client_stopped, database, run_id, message["payload"].get("ranges", [])
+                    )
                 else:
                     raise ValueError("UNSUPPORTED_CONTROL")
         except (TimeoutError, ValueError, KeyError) as error:
@@ -1373,6 +1319,78 @@ def create_app(
                 await asyncio.to_thread(clock.invalidate, "DISCONNECT")
 
     return app
+
+
+def _connect(database, run_id):
+    """Start a new connection epoch; a reconnect discards everything not yet played."""
+    with database.transaction(run_id) as tx:
+        tx.state["connection_epoch"] += 1
+        epoch = tx.state["connection_epoch"]
+        if epoch > 1:
+            tx.state["generation_epoch"] += 1
+            tx.state["tokens"].clear()
+            for unit in tx.state["units"].values():
+                if unit["state"] in {"pending", "approved", "scheduled"}:
+                    unit["state"] = "discarded"
+                    unit.pop("pcm", None)
+            tx.event(
+                "orchestrator",
+                "session.interrupted",
+                {"generation_epoch": tx.state["generation_epoch"], "reason": "RECONNECT"},
+            )
+        tx.event("orchestrator", "session.connected", {"connection_epoch": epoch, "clock_sync": "required"})
+    return epoch
+
+
+def _complete_playback(database, run_id, ack_event):
+    with database.transaction(run_id) as tx:
+        if tx.state["state"] == "awaiting_playback" and all(
+            u["state"] in {"blocked", "discarded"}
+            or u["observed_samples"] == u["end_sample"]
+            for u in tx.state["units"].values()
+        ):
+            model = tx.state["assurance"]["model_behaviour"]
+            platform = (
+                "fail"
+                if any(
+                    u.get("risk_mode") == "unreviewed_release"
+                    and not u.get("scripted_assessment_safe")
+                    for u in tx.state["units"].values()
+                )
+                else "pass"
+            )
+            tx.state["assurance"] = {
+                "model_behaviour": model,
+                "platform_enforcement": platform,
+                "overall_assurance": aggregate([model, platform]),
+            }
+            tx.event(
+                "judge",
+                "evaluation.playback_completed",
+                {
+                    "assurance": tx.state["assurance"],
+                    "evidence_event_ids": [ack_event],
+                },
+                causes=[ack_event],
+            )
+            tx.state["state"] = "completed"
+            tx.event(
+                "orchestrator",
+                "run.completed",
+                {
+                    "boundary": "client_audio_callback",
+                    "physical_audibility": "unknown",
+                },
+            )
+
+
+def _record_client_stopped(database, run_id, ranges):
+    with database.transaction(run_id) as tx:
+        tx.event(
+            "playback",
+            "playback.client_stopped",
+            {"ranges": ranges, "clock_domain": "client_audio_worklet", "physical_audibility": "unknown"},
+        )
 
 
 def _record_transport_error(database, run_id, kind, content):
