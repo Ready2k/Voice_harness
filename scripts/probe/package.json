@@ -4,6 +4,6 @@
   "type": "module",
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1152.0",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   }
 }

@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import websockets
@@ -238,7 +239,11 @@ class LiveAdapterTests(unittest.IsolatedAsyncioTestCase):
         transport = configure_transport('openai-live', config, 'fixed')
         self.assertEqual(transport['turn_commit'], 'provider_vad')
         self.assertFalse(transport['client_truncation'])
-        self.assertEqual(capability_binding('openai-live')['capability_status'], 'verified')
+        # Judged at the committed report's own check time: reports expire after 7 days, so "now" would age out.
+        checked = datetime.fromisoformat(capability_binding('openai-live')['capability_checked_at'])
+        self.assertEqual(capability_binding('openai-live', now=checked)['capability_status'], 'verified')
+        expired = capability_binding('openai-live', now=checked + timedelta(days=8))
+        self.assertEqual(expired['capability_status'], 'diagnostic_unverified')
 
     async def test_startup_error_is_prompt_and_cleans_up(self):
         async def server(ws):
