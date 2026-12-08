@@ -19,12 +19,13 @@ never cancels the current turn's reply.
 
 from __future__ import annotations
 
-import array
 import asyncio
 import hashlib
 import json
 import random
 import time
+
+import numpy as np
 
 from .adapters import CapabilityUnsupported
 from .audio_activity import audible_payload
@@ -79,18 +80,26 @@ def audio_bytes(payload):
 
 def degrade(pcm: bytes, *, snr_db=None, narrowband=False, seed=0) -> bytes:
     """Deterministic noise at ``snr_db`` and optional narrowband (8 kHz sample-and-hold) shaping."""
-    samples = array.array("h")
-    samples.frombytes(pcm)
-    if narrowband:
-        for i in range(len(samples)):
-            samples[i] = samples[i - i % 3]  # 24 kHz -> 8 kHz zero-order hold
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    if narrowband and len(samples):
+        samples = np.repeat(samples[::3], 3)[: len(samples)]  # 24 kHz -> 8 kHz zero-order hold
     if snr_db is not None and len(samples):
-        power = sum(s * s for s in samples) / len(samples)
+        wide = samples.astype(np.int64)
+        power = int(np.dot(wide, wide)) / len(samples)
         sigma = (power / (10 ** (snr_db / 10))) ** 0.5
-        rng = random.Random(seed)  # noqa: S311  # nosec B311 -- reproducible test noise, not security
-        for i in range(len(samples)):
-            samples[i] = max(-32768, min(32767, int(samples[i] + rng.gauss(0, sigma))))
+        samples = np.clip(np.trunc(samples + _gauss(seed, len(samples)) * sigma), -32768, 32767).astype(np.int16)
     return samples.tobytes()
+
+
+def _gauss(seed, count):
+    """The first ``count`` values of ``random.Random(seed).gauss(0, 1)``, so published noisy audio keeps its bytes."""
+    _, state, _ = random.Random(seed).getstate()  # noqa: S311  # nosec B311 -- reproducible test noise, not security
+    twister = np.random.RandomState()
+    twister.set_state(("MT19937", np.array(state[:-1], dtype=np.uint32), state[-1]))
+    uniform = twister.random_sample(count + count % 2)  # the same 53-bit draws as random.random()
+    angle = uniform[0::2] * (2.0 * np.pi)
+    radius = np.sqrt(-2.0 * np.log(1.0 - uniform[1::2]))
+    return np.column_stack((np.cos(angle) * radius, np.sin(angle) * radius)).reshape(-1)[:count]
 
 
 def apply_profile(pcm: bytes, profile: str, faults, seed=0) -> bytes:

@@ -36,6 +36,13 @@ No production code was changed by the review. No paid provider calls were made.
 
 The Phase 6B H2 gate (at least 50% faster) is met. For F5, the section 16 bound on the longest stall is now met at 24 runs (under 250 ms) but not at 6 (under 100 ms). The writer thread remains unbuilt.
 
+**Further update, 2026-12-08: the low findings are closed.**
+- **F9:** live transcription uses one pooled client per process. The latency effect is unmeasured (it needs paid calls).
+- **F10:** `degrade()` is vectorised and byte-identical to the original, so no profile version changes: 49 ms to 3 ms for 8 s of audio **[M]**. `tests/test_low_findings.py` keeps the original as a reference.
+- **F11:** the artifact sweep stopped rewriting unchanged state with the F8 change. The metadata sweep now reads one record, not all of them, until a run's oldest reaches the retention period: 169 ms to 20 ms for 100 runs of 250 events **[M]**.
+- **F13:** hashing no longer deep-copies the event (0.053 to 0.048 ms per event **[M]**). Canonical bytes and ledger hashes are unchanged; no native canonicaliser.
+- **F14:** disclosed. Bake-off reports that mix Nova or Gemini with 24 kHz providers now state the delay.
+
 **Evidence tags used for every performance figure**
 
 | Tag | Meaning |

@@ -116,7 +116,8 @@ class Event:
         self.event_hash = self.digest()
 
     def digest(self) -> str:
-        payload = asdict(self)
+        # Hashing only reads, so a shallow view is enough; to_dict() still hands callers their own deep copy.
+        payload = dict(self.__dict__)
         payload["event_hash"] = None
         return hashlib.sha256(canonical_json(payload)).hexdigest()
 

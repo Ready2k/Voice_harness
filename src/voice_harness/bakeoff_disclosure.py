@@ -103,6 +103,10 @@ def disclose(providers, observed, prompt_profile="standardised-v2"):
     if "elevenlabs-live" in providers:
         limitations.append("An ElevenLabs Agents result is partly its agent LLM's result (" + str(per["elevenlabs-live"]["agent_llm"])
                            + "); the session does not echo the LLM, so it is taken from the provisioned agent.")
+    narrow = [p for p in providers if p in ("nova-sonic-live", "gemini-live")]
+    if narrow and len(narrow) < len(providers):
+        limitations.append("The harness resamples caller audio to 16 kHz for " + ", ".join(narrow) + ", which releases it "
+                           "in short bursts: they hear speech up to about 30 ms later than providers taking 24 kHz.")
     if "voice" in differs:
         limitations.append("Output voices are each vendor's default and differ; listening-quality scores compare voices as well as models.")
     if "openai-live" in providers:

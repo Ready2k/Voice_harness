@@ -9,10 +9,12 @@ by default, so strict speech approval is ``unavailable`` unless a backend is con
 
 from __future__ import annotations
 
+import atexit
 import hashlib
 import io
 import os
 import re
+import threading
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -95,6 +97,22 @@ def wav_bytes(pcm: bytes, rate: int) -> bytes:
     return buffer.getvalue()
 
 
+_client = None
+_client_lock = threading.Lock()
+
+
+def _shared_client():
+    """One connection pool per process: a client per call paid a new TLS handshake on every held reply."""
+    global _client
+    with _client_lock:
+        if _client is None:
+            import httpx
+
+            _client = httpx.Client(timeout=30, limits=httpx.Limits(keepalive_expiry=20))
+            atexit.register(_client.close)
+        return _client
+
+
 class OpenAITranscriptionAsr:
     """Live backend. The key is read from the environment and only ever sent as a bearer header."""
 
@@ -124,7 +142,7 @@ class OpenAITranscriptionAsr:
         data = {"model": self.model, "response_format": "json", "temperature": "0"}
         dropped = []
         try:
-            client = self.client or httpx.Client(timeout=30)
+            client = self.client or _shared_client()
             while True:
                 response = client.post(
                     OPENAI_TRANSCRIBE_URL,

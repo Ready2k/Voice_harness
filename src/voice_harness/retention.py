@@ -142,6 +142,11 @@ def purge_metadata(evidence, run_id, *, ttl=METADATA_TTL_SECONDS):
     with evidence.database.transaction(run_id) as tx:
         if tx.state["state"] not in TERMINAL_STATES:
             return []
+        oldest = tx.db.execute(
+            "SELECT payload FROM harness_events WHERE run_id=? ORDER BY sequence LIMIT 1", (run_id,)
+        ).fetchone()
+        if oldest is None or _epoch(evidence.database.decoded(oldest["payload"])["occurred_at"]) + ttl > now:
+            return []  # nothing is old enough to be due, or to have been tombstoned
         rows = tx.db.execute(
             "SELECT sequence, payload FROM harness_events WHERE run_id=? ORDER BY sequence",
             (run_id,),
