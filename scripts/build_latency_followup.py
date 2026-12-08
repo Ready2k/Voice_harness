@@ -69,7 +69,7 @@ GPT-Live, OpenAI Realtime and xAI call later than that and were not affected. Pl
 <li>These rank three services only. ElevenLabs, GPT-Live and xAI were not measured again, so do not rank them against these figures.</li></ul></section>
 <h2>Against 31 October</h2><div class="card">{comparison}</div>
 <section><ul>
-<li>OpenAI Realtime was not affected by either fault and serves as the control. Its medians moved by under 0.1 s, as did Gemini's plain
+<li>OpenAI Realtime was not affected by either fault and serves as the control. Its medians moved by about 0.1 s or less, as did Gemini's plain
 answers, so the two runs saw broadly similar conditions.</li>
 <li><b>Nova's plain answers improved by more than the fault explains.</b> We expected about 0.2 to 0.35 s and measured 0.48 s. We do not know
 why. Nova's service may also have changed in the five weeks between runs.</li></ul></section>

@@ -3,7 +3,9 @@
 Date: 2026-12-08. Code reviewed: `main` at `17bce79`. Brief: `docs/RUNTIME_PERFORMANCE_REVIEW_BRIEF.md`.
 No production code was changed by the review. No paid provider calls were made.
 
-**Update, 2026-12-08, after the review:** F1, F7 and the load-test half of F2 are fixed in the working tree, with tests. The findings below describe the code at `17bce79`. With the fix, Nova's end-of-speech lag is about 21 ms from 1 to 8 s of speech **[M]**; it is not yet confirmed live. The same pattern in `benchmark.py` is fixed too (`phase1-reference-v2`).
+**Update, 2026-12-08, after the review:** F1, F7 and the load-test half of F2 are fixed in the working tree, with tests. The findings below describe the code at `17bce79`. With the fix, Nova's end-of-speech lag is about 21 ms from 1 to 8 s of speech **[M]**; a live re-run on 8 December confirmed it (`reports/latency-benchmark-2026-12-08.html`). The same pattern in `benchmark.py` is fixed too (`phase1-reference-v2`).
+
+**A second measurement fault, missed by this review, was found in that re-run and fixed:** the scripted runner did not act on a tool call until the caller's 1.2 s of trailing silence had been sent, inflating tool-answer latency for providers that call early (Nova, Gemini and slightly ElevenLabs). The review's statement that concurrency does not bias provider timings still holds; its coverage of harness-added latency was incomplete.
 
 **Evidence tags used for every performance figure**
 
