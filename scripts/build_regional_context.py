@@ -114,6 +114,10 @@ def build():
                     clip = dict(transcript=unit.get('transcript', ''), output_event_id=unit['output_event_id'],
                                 state=unit.get('state'), audio_available=bool(unit.get('pcm')),
                                 transcript_source='Latest saved approval-unit text; may include independent ASR revision')
+                    if unit.get('pcm') is True:  # newer runs keep held audio in its own table
+                        row = conn.execute('SELECT pcm FROM harness_unit_audio WHERE run_id=? AND audio_sha256=?',
+                                           (run_id, unit['audio_sha256'])).fetchone()
+                        unit = {**unit, 'pcm': base64.b64encode(row[0]).decode() if row else None}
                     if unit.get('pcm'):
                         clip.update(write_clip(unit))
                     clips.append(clip)

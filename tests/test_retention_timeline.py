@@ -270,54 +270,49 @@ class Timeline(unittest.TestCase):
         self.engine.hold_audio(run, pcm, transcript="held words that must not outlive the audio")
         return run
 
+    def held_audio(self, run):
+        with self.database.connection() as db:
+            return [bytes(r["pcm"]) for r in db.execute("SELECT pcm FROM harness_unit_audio WHERE run_id=?", (run,)).fetchall()]
+
     def run_state_text(self, run):
         with self.database.connection() as db:
             return json.dumps(self.database.decoded(db.execute("SELECT payload FROM harness_runs WHERE run_id=?", (run,)).fetchone()["payload"]))
 
-    def test_audio_copy_in_run_state_expires_with_the_seven_day_audio(self):
-        import base64
-
+    def test_held_audio_copy_expires_with_the_seven_day_audio(self):
         pcm = bytes(range(1, 251)) * 4
         run = self.new_unfinished_run(pcm)
-        encoded = base64.b64encode(pcm).decode()
         with self.database.transaction(run) as tx:
             tx.state["state"] = "completed"
         for day in (0, 6):
             self.age_to(day)
             self.evidence.purge(run)
-            self.assertIn(encoded, self.run_state_text(run), f"audio dropped early (day {day})")
+            self.assertEqual(self.held_audio(run), [pcm], f"audio dropped early (day {day})")
         self.age_to(8)
         self.evidence.purge(run)
-        state = self.run_state_text(run)
-        self.assertNotIn(encoded, state)
-        self.assertIn("pcm_purged_at", state)
+        self.assertEqual(self.held_audio(run), [])
+        self.assertIn("pcm_purged_at", self.run_state_text(run))
         self.assertTrue(verify_bundle(self.evidence.bundle(run)))
 
     def test_audio_copy_is_kept_while_the_run_can_still_release_it(self):
-        import base64
-
         pcm = bytes(range(1, 251)) * 4
         run = self.new_unfinished_run(pcm)
         self.age_to(40)
         self.evidence.purge(run)
-        self.assertIn(base64.b64encode(pcm).decode(), self.run_state_text(run))
+        self.assertEqual(self.held_audio(run), [pcm])
 
     def test_a_hold_keeps_the_audio_copy_through_its_grace(self):
-        import base64
-
         pcm = bytes(range(1, 251)) * 4
         run = self.new_unfinished_run(pcm)
         with self.database.transaction(run) as tx:
             tx.state["state"] = "completed"
         self.evidence.hold(run, "dispute", "owner", self.evidence.clock() + 20 * DAY, "k")  # expires day 20, grace to 27
-        encoded = base64.b64encode(pcm).decode()
         for day in (8, 26):
             self.age_to(day)
             self.evidence.purge(run)
-            self.assertIn(encoded, self.run_state_text(run), f"held audio dropped (day {day})")
+            self.assertEqual(self.held_audio(run), [pcm], f"held audio dropped (day {day})")
         self.age_to(28)
         self.evidence.purge(run)
-        self.assertNotIn(encoded, self.run_state_text(run))
+        self.assertEqual(self.held_audio(run), [])
 
     def test_ledger_table_itself_holds_no_purged_content(self):
         originals = prose(self.database.events(self.run))

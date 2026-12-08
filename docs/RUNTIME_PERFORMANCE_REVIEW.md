@@ -25,6 +25,17 @@ No production code was changed by the review. No paid provider calls were made.
 - **Cost:** at 5 and 10 WebSocket sessions the median round trip rose from about 3 ms to 6-8 ms (three alternating runs of the poll change). Keeping the CPUs busy closed about half the gap; the rest is unexplained. A release or stop raised from outside the socket now arrives within 50 ms rather than at the next frame.
 - **F5 remains open.** Stalls still exceed the section 16 bounds (100 ms at 6 runs, 250 ms at 24). On SQLite the loop threads queue on the one in-process lock (`Database.connection`); on PostgreSQL they wait on synchronous statements. The remaining large cost is held audio in run state (F3), which the review's earlier trial showed roughly halves SQLite stalls. SQLite write-ahead logging was tried and made stalls worse. A writer thread was not built: assessment, release and interruption rely on running without interleaving on the loop, so moving them needs its own design.
 
+**Further update, 2026-12-08: F3 is fixed, which also takes most of F5.** Held reply audio moved from run state to `harness_unit_audio`, written and deleted in the same transaction as the unit. State keeps only a marker, so every discard path is unchanged. Release re-checks the SHA-256 and refuses on missing or altered bytes, leaving the token unconsumed. Runs stored the old way are moved on their next commit; rolling the code back would leave audio held by newer runs unreleasable, not released. This was built without the feature flag the Phase 6B spec proposed. Single runs **[M]**:
+
+| Measure | Before | After |
+|---|---:|---:|
+| Commit p95 with 2 MB held, state change, SQLite / PostgreSQL | 9.5 / 15.4 ms | 1.2 / 1.5 ms |
+| Live replay, run state size | 1,004 KB | 4 KB |
+| Live replay, 6 runs: longest loop stall, SQLite / PostgreSQL | 139 / 127 ms | 116 / 131 ms |
+| Live replay, 24 runs: longest loop stall, SQLite / PostgreSQL | 698 / 491 ms | 185 / 205 ms |
+
+The Phase 6B H2 gate (at least 50% faster) is met. For F5, the section 16 bound on the longest stall is now met at 24 runs (under 250 ms) but not at 6 (under 100 ms). The writer thread remains unbuilt.
+
 **Evidence tags used for every performance figure**
 
 | Tag | Meaning |

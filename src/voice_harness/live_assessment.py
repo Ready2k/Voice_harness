@@ -71,10 +71,13 @@ class IndependentAssessor:
         """Read-only half, safe on a worker thread: ASR plus the semantic check over a frozen fact context.
 
         Nothing is approved or released here; ``commit`` applies the result after a validity check."""
-        unit = self.engine.database.get(run_id)["units"][unit_id]
-        if unit["state"] != "pending" or "pcm" not in unit:
-            raise ValueError("INVALID_ASSESSMENT_STATE")
-        pcm = base64.b64decode(unit["pcm"])
+        with self.engine.database.transaction(run_id) as tx:  # unit and audio from the same instant
+            unit = tx.state["units"][unit_id]
+            if unit["state"] != "pending" or "pcm" not in unit:
+                raise ValueError("INVALID_ASSESSMENT_STATE")
+            pcm = tx.audio(unit)
+        # The snapshot keeps the audio: an interruption during ASR discards the stored copy, not what was assessed.
+        unit = {**unit, "pcm": base64.b64encode(pcm).decode()}
         if self.backend is None:
             return {"kind": "unavailable", "unit": unit, "reason": "NO_ASR_BACKEND_CONFIGURED"}
         try:

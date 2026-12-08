@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import atexit
+import base64
 import copy
+import hashlib
 import json
 import os
 import sqlite3
@@ -48,6 +50,7 @@ class Database:
                 # processes; PostgreSQL cannot concurrently replace the same function.
                 db.execute("SELECT pg_advisory_xact_lock(782104319)")
             payload_type = "JSONB" if self.postgres else "TEXT"
+            bytes_type = "BYTEA" if self.postgres else "BLOB"
             for statement in [
                 f"CREATE TABLE IF NOT EXISTS harness_runs (run_id TEXT PRIMARY KEY, state TEXT NOT NULL, payload {payload_type} NOT NULL)",
                 f"CREATE TABLE IF NOT EXISTS harness_events (run_id TEXT REFERENCES harness_runs(run_id), sequence INTEGER NOT NULL, event_id TEXT UNIQUE NOT NULL, payload {payload_type} NOT NULL, PRIMARY KEY(run_id, sequence))",
@@ -59,6 +62,7 @@ class Database:
                 "CREATE TABLE IF NOT EXISTS harness_confirmations (confirmation_id TEXT PRIMARY KEY, run_id TEXT REFERENCES harness_runs(run_id), proposal_hash TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL, consumed INTEGER NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS harness_outbox (run_id TEXT REFERENCES harness_runs(run_id), call_id TEXT NOT NULL, argument_hash TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY(run_id, call_id))",
                 "CREATE INDEX IF NOT EXISTS harness_events_by_run_id ON harness_events(run_id, event_id)",
+                f"CREATE TABLE IF NOT EXISTS harness_unit_audio (run_id TEXT REFERENCES harness_runs(run_id), audio_sha256 TEXT NOT NULL, pcm {bytes_type} NOT NULL, PRIMARY KEY(run_id, audio_sha256))",
             ]:
                 db.execute(statement)
             db.execute(
@@ -66,6 +70,9 @@ class Database:
             )
             db.execute(
                 "INSERT INTO harness_migrations VALUES (2) ON CONFLICT DO NOTHING"
+            )
+            db.execute(
+                "INSERT INTO harness_migrations VALUES (16) ON CONFLICT DO NOTHING"
             )
             from .relational import migrate
 
@@ -156,12 +163,14 @@ class Database:
             if row is None:
                 raise KeyError("RUN_NOT_FOUND")
             state = self.decoded(row["payload"])  # decoded for this transaction alone
-            stored, before = _projections(state), copy.deepcopy(state)  # shares the strings, so cheap beside encoding them
+            stored, before = _projections(state), copy.deepcopy(state)  # shares the strings, so cheap to take
+            held = _held(state)
             transaction = RunTransaction(self, db, run_id, state)
             yield transaction
             if self.fail_writes:
                 raise OSError("EVIDENCE_UNAVAILABLE")
-            if state != before:  # most commits only append evidence; rewriting held audio for those is the costly part
+            self._store_audio(db, run_id, state, held)
+            if state != before:  # most commits only append evidence
                 db.execute(
                     "UPDATE harness_runs SET state=?, payload=? WHERE run_id=?",
                     (state["state"], self.encoded(state), run_id),
@@ -202,6 +211,19 @@ class Database:
                         (item_id, run_id, *row),
                     )
 
+    def _store_audio(self, db, run_id, state, held):
+        """Held PCM lives outside run state, in the same transaction as the unit that holds it. In state,
+        ``unit["pcm"]`` only says that audio is held: removing it, as every discard path does, deletes the bytes."""
+        for unit in state["units"].values():
+            if isinstance(unit.get("pcm"), str):  # newly held, or a run stored before audio moved out of state
+                db.execute(
+                    "INSERT INTO harness_unit_audio VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                    (run_id, unit["audio_sha256"], base64.b64decode(unit["pcm"], validate=True)),
+                )
+                unit["pcm"] = True
+        for sha in held - _held(state):  # units sharing the same audio share one row
+            db.execute("DELETE FROM harness_unit_audio WHERE run_id=? AND audio_sha256=?", (run_id, sha))
+
     def get(self, run_id):
         with self.connection() as db:
             row = db.execute(
@@ -233,6 +255,10 @@ class Database:
             return events, self.decoded(row["payload"])
 
 
+def _held(state):
+    return {unit["audio_sha256"] for unit in state["units"].values() if unit.get("pcm")}
+
+
 def _projections(state):
     """The values each call, approval unit and confirmation contributes to its relational row, as comparable copies."""
     rows = {}
@@ -260,6 +286,21 @@ class RunTransaction:
     def __init__(self, database, db, run_id, state):
         self.database, self.db, self.run_id, self.state = database, db, run_id, state
         self._head = None  # (sequence, event_hash) of this transaction's latest event; the run is locked until commit
+
+    def audio(self, unit):
+        """The unit's held PCM; refused unless it matches the hash the unit was assessed and approved under."""
+        held = unit.get("pcm")
+        if held is True:
+            row = self.db.execute(
+                "SELECT pcm FROM harness_unit_audio WHERE run_id=? AND audio_sha256=?",
+                (self.run_id, unit["audio_sha256"]),
+            ).fetchone()
+            pcm = bytes(row["pcm"]) if row else None
+        else:
+            pcm = base64.b64decode(held) if held else None
+        if pcm is None or hashlib.sha256(pcm).hexdigest() != unit["audio_sha256"]:
+            raise ValueError("HELD_AUDIO_UNAVAILABLE")
+        return pcm
 
     def event(self, source, kind, content, *, causes=()):
         if self.database.fail_writes:

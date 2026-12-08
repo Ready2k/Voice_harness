@@ -190,7 +190,7 @@ class ShutdownTests(Base):
             tx.state["state"] = "running"
             tx.state["tokens"]["t"] = {"token": "x"}
             tx.state["units"]["u"] = {
-                "state": "approved", "pcm": "00", "audio_sha256": "a" * 64,
+                "state": "approved", "pcm": "AAA=", "audio_sha256": "a" * 64,
                 "generation_epoch": 1, "assessment_epoch": 1, "end_sample": 480,
             }
         epoch = self.database.get(run)["generation_epoch"]

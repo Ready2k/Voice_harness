@@ -1298,6 +1298,7 @@ class Engine:
                 or token["assessment_epoch"] != unit["assessment_epoch"]
             ):
                 raise ValueError("STALE_RELEASE_TOKEN")
+            pcm = tx.audio(unit)  # before anything is recorded: missing or altered audio releases nothing
             tx.event(
                 "playback",
                 "playback.released",
@@ -1306,7 +1307,7 @@ class Engine:
             )
             unit["state"] = "scheduled"
             del state["tokens"][token["token_id"]]
-            return base64.b64decode(unit["pcm"])
+            return pcm
 
     def observe_playback(self, run_id, unit_id, end_sample):
         with self.database.transaction(run_id) as tx:
