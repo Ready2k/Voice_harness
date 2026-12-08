@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latency follow-up · 8 December 2026</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#151a22;--muted:#5b6575;--line:#d9dde4;--warn:#8a5a00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11151b;--card:#1a2029;--fg:#e7ebf1;--muted:#9aa5b5;--line:#2c3441;--warn:#f0b94d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 56px}h1{margin:.2em 0}h2{margin-top:2em}
+section,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:16px 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+small{display:block;color:var(--muted);font-weight:400}.note{color:var(--warn)}a{color:inherit}p.lead{color:var(--muted);max-width:70ch}
+</style></head><body><main>
+<p><a href="../index.html">← Reports</a></p>
+<h1>Latency follow-up</h1>
+<p class="lead">We found two faults in our own test harness that made some services look slower than they are, fixed them, and measured
+again on 8 December 2026: 246 timed turns, three of the six services. This replaces the Nova Sonic figures and the Gemini tool-answer
+figures in the <a href="latency-benchmark-2026-10-31.html">31 October benchmark</a>. Latency only: no quality result changes.</p>
+<section><h2 style="margin-top:0">The two faults</h2><ol>
+<li><b>Nova Sonic audio was sent slower than real time.</b> Our adapter fell further behind the longer the caller spoke, so Nova heard the end
+of speech late: 59 to 265 ms for 1 to 8 seconds of speech in a bench test. On 31 October, Nova's wait for end of speech grew 53 ms per second
+of speech; on 8 December it does not grow. This affected every Nova figure.</li>
+<li><b>Tool calls were held back.</b> The runner did not act on a tool call until it had finished sending the 1.2 seconds of silence after the
+caller's speech. On 31 October this affected Nova, Gemini (about 0.14 s) and, slightly, ElevenLabs (median 0.02 s, up to about 0.29 s).
+GPT-Live, OpenAI Realtime and xAI call later than that and were not affected. Plain answers were not affected.</li></ol></section>
+<h2>Plain answers</h2><div class="card"><table><thead><tr><th>Service</th><th>Turns</th><th>Median<small>95% interval</small></th><th>p90</th><th>p95</th><th>Wait for end of speech<small>median</small></th><th>Reply start after that<small>median</small></th></tr></thead><tbody><tr><td>Amazon Nova Sonic<small>provider end-of-speech detection (default)</small></td><td>35</td><td><b>0.96 s</b><small>0.91 – 1.07</small></td><td>1.15 s</td><td>1.22 s</td><td>0.55 s</td><td>0.42 s</td></tr><tr><td>Google Gemini Live<small>automatic activity detection, 600 ms silence</small></td><td>28</td><td><b>1.20 s</b><small>1.19 – 1.28</small></td><td>1.68 s</td><td>1.74 s</td><td>1.07 s</td><td>0.15 s</td></tr><tr><td>OpenAI Realtime<small>server VAD, 700 ms silence</small></td><td>35</td><td><b>1.75 s</b><small>1.67 – 1.82</small></td><td>2.03 s</td><td>2.19 s</td><td>0.94 s</td><td>0.80 s</td></tr></tbody></table></div>
+<h2>Answers that call a tool</h2><div class="card"><table><thead><tr><th>Service</th><th>Turns</th><th>Median<small>95% interval</small></th><th>p90</th><th>p95</th><th>Wait for end of speech<small>median</small></th><th>Reply start after that<small>median</small></th></tr></thead><tbody><tr><td>Amazon Nova Sonic<small>provider end-of-speech detection (default)</small></td><td>49</td><td><b>1.36 s</b><small>1.34 – 1.40</small></td><td>1.54 s</td><td>1.60 s</td><td>0.65 s</td><td>0.72 s</td></tr><tr><td>OpenAI Realtime<small>server VAD, 700 ms silence</small></td><td>49</td><td><b>1.48 s</b><small>1.46 – 1.55</small></td><td>1.78 s</td><td>1.81 s</td><td>0.95 s</td><td>0.55 s</td></tr><tr><td>Google Gemini Live<small>automatic activity detection, 600 ms silence</small></td><td>50</td><td><b>1.70 s</b><small>1.68 – 1.74</small></td><td>1.81 s</td><td>1.84 s</td><td>1.06 s</td><td>0.64 s</td></tr></tbody></table></div>
+<h2>Reading it</h2>
+<section><ul>
+<li><b>Plain answers:</b> Nova Sonic had the lowest median (0.96 s), then Gemini (1.20 s); their intervals do not overlap.</li>
+<li><b>Tool answers:</b> Nova Sonic had the lowest median (1.36 s), then OpenAI Realtime (1.48 s); their intervals do not overlap.</li>
+<li>These rank three services only. ElevenLabs, GPT-Live and xAI were not measured again, so do not rank them against these figures.</li></ul></section>
+<h2>Against 31 October</h2><div class="card"><table><thead><tr><th>Service</th><th>Plain<small>31 October</small></th><th>Plain<small>8 December</small></th><th>Tool<small>31 October</small></th><th>Tool<small>8 December</small></th></tr></thead><tbody><tr><td>Amazon Nova Sonic</td><td>1.44 s</td><td><b>0.96 s</b></td><td>1.74 s</td><td><b>1.36 s</b></td></tr><tr><td>Google Gemini Live</td><td>1.17 s</td><td><b>1.20 s</b></td><td>1.81 s</td><td><b>1.70 s</b></td></tr><tr><td>OpenAI Realtime</td><td>1.65 s</td><td><b>1.75 s</b></td><td>1.44 s</td><td><b>1.48 s</b></td></tr></tbody></table></div>
+<section><ul>
+<li>OpenAI Realtime was not affected by either fault and serves as the control. Its medians moved by under 0.1 s, as did Gemini's plain
+answers, so the two runs saw broadly similar conditions.</li>
+<li><b>Nova's plain answers improved by more than the fault explains.</b> We expected about 0.2 to 0.35 s and measured 0.48 s. We do not know
+why. Nova's service may also have changed in the five weeks between runs.</li></ul></section>
+<h2>Method and limits</h2>
+<section><ul>
+<li>Same scenarios, repetitions, prompt (standardised-v3), caller voice and turn-detection settings as 31 October: Nova as shipped, OpenAI
+Realtime at 700 ms silence, Gemini at 600 ms. All 189 conversations passed their assurance checks.</li>
+<li class="note"><b>One sitting:</b> four sessions back to back between 14:25 and 14:40 UTC, not spread across a day as in October.</li>
+<li class="note"><b>One location and network</b>, with the three services running at the same time from one machine.</li>
+<li class="note"><b>Capability reports had expired</b> and were not refreshed, so the harness labels these runs <code>diagnostic_unverified</code>.</li>
+<li>Independent speech recognition was on; model judges were off. First audio is timed when it arrives, before either runs.</li>
+<li>Turns that overlapped the caller are excluded (6, all Gemini). Intervals are bootstrap intervals of the median; turns within a
+session are not independent, so they are optimistic.</li>
+<li><b>Earlier bake-off latency figures</b> were produced with the same two faults in place and have not been recalculated.</li>
+<li>Data: <a href="../artifacts/latency-benchmark-2026-12-08/results.json">per-turn results</a>. Harness commit <code>eb86f19</code>.
+Rebuild with <code>scripts/build_latency_followup.py</code>.</li></ul></section>
+</main></body></html>

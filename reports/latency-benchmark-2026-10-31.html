@@ -14,6 +14,12 @@ small{display:block;color:var(--muted);font-weight:400}.note{color:var(--warn)}a
 <h1>Latency benchmark</h1>
 <p class="lead">How long a caller waits for the reply, with every service on its own end-of-speech detection. Four sessions on 31 October 2026,
 497 timed turns, six providers. Latency only: this is a separate measurement from the quality bake-offs and changes none of their results.</p>
+<section role="note"><h2 style="margin-top:0" class="note">Correction, 8 December 2026</h2>
+<p>Two faults in our test harness inflated some figures on this page: <b>every Nova Sonic figure</b> (its audio was sent slower than real
+time), and <b>tool answers from Nova Sonic, Gemini and, slightly, ElevenLabs</b> (tool calls were held until trailing silence had been
+sent). Do not use those figures to rank services. The numbers below are unchanged; see the
+<a href="latency-benchmark-2026-12-08.html">8 December follow-up</a>. This page also first said that model judges and independent speech
+recognition were off. Both ran.</p></section>
 <section><h2 style="margin-top:0">What was measured</h2>
 <p><b>Caller-felt latency</b> is the time from the end of the caller's voice to the first reply audio. Where a service reports its own
 end-of-speech signal it splits into the <b>wait for end of speech</b> (the caller has stopped, the service is still deciding) and the
@@ -37,7 +43,7 @@ Tool and plain turns are reported separately.</li>
 <li><b>Turn detection:</b> OpenAI Realtime and xAI at 700 ms silence, Gemini at 600 ms, picked from a short calibration pass in which 300 ms and 500 ms cut a deliberate 600 ms hesitation off for OpenAI Realtime and xAI (three trials per setting, rough). Nova, ElevenLabs and GPT-Live ran as shipped.</li>
 <li class="note"><b>One location and network</b>, with providers running at the same time from one machine. Providers hosted nearby are favoured.</li>
 <li class="note"><b>Not comparable with earlier bake-off latency:</b> those figures anchored on a marker about 220 ms after the voice stopped. This benchmark anchors on the end of the voice.</li>
-<li>Turns that overlapped the caller are excluded. Judges and independent speech recognition were off; latency needs neither.</li>
+<li>Turns that overlapped the caller are excluded. Independent speech recognition and a model judge ran; first audio is timed when it arrives, before either.</li>
 <li>Intervals are bootstrap intervals of the median (fixed seed). Turns within a session are not independent, so intervals are optimistic.</li>
 <li>Data: <a href="../artifacts/latency-benchmark-2026-10-31/results.json">per-turn results</a>. Rebuild with <code>scripts/build_latency_report.py</code>.</li></ul></section>
 </main></body></html>
