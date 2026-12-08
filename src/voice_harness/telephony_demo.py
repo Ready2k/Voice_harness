@@ -32,6 +32,7 @@ from .asr import AsrUnavailable, OpenAITranscriptionAsr
 from .caller_voice import CallerVoiceUnavailable, openai_tts_pcm
 from .delegate_dialogue import VOICE_STYLES, DelegateDialogue, DialogueReviewer
 from .events import Ledger
+from .pacing import Pacer
 from .resample import StreamResampler, resample
 from .telephone_providers import build_adapter
 
@@ -809,6 +810,7 @@ class DelegateDemo:
         self.native_item = None
 
     async def native_sender(self):
+        pacer = Pacer()
         while not self.done.is_set():
             epoch, generation, socket, raw = await self.native_queue.get()
             async with self.native_transport_lock:
@@ -822,7 +824,7 @@ class DelegateDemo:
                 self.record("speech.native_audio_sent", {"bytes_mulaw": len(raw), "generation": generation,
                             "provider_config_id": self.provider_config_id, "preplayback_approved": False,
                             "physical_audibility": "unknown"})
-            await asyncio.sleep(len(raw) / 8000)
+            await pacer.wait(len(raw) / 8000)
 
     async def provider_loop(self):
         async for event in self.adapter.receive():
@@ -1149,6 +1151,7 @@ class DelegateDemo:
         mark_name = f"phrase_{self.counter}"
         mark = {"event": asyncio.Event(), "cleared": False}
         self.pending_marks[mark_name] = mark
+        pacer = Pacer()
         for offset in range(0, len(encoded), 160):
             if not self.active or self.done.is_set() or epoch != self.epoch or generation != self.generation:
                 raise ValueError("SPEECH_INTERRUPTED")
@@ -1157,7 +1160,7 @@ class DelegateDemo:
             await socket.send_json({"event": "media", "streamSid": self.stream_sid,
                                     "media": {"payload": base64.b64encode(raw).decode()}})
             self.capture_audio("sent", decode_mulaw(raw), at_ns=sent_at_ns, generation=generation)
-            await asyncio.sleep(len(raw) / 8000)
+            await pacer.wait(len(raw) / 8000)
         await socket.send_json({"event": "mark", "streamSid": self.stream_sid, "mark": {"name": mark_name}})
         await asyncio.wait_for(mark["event"].wait(), 8)
         return {"phrase": phrase, "transport_acknowledged": not mark["cleared"],

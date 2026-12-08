@@ -69,6 +69,7 @@ IDLE_S = 0.7  # audio silence that ends a response the agent has already answere
 NO_AUDIO_S = 3.0  # an answer that produced no audio at all
 BARGE_IDLE_S = 3.0  # quiet window once the harness has tried to cut the reply: the server's interruption ends it, not a pause
 SILENCE_MAX_S = 6  # longest the adapter keeps feeding silence while it waits for the server to hear the caller stop
+SILENCE_HANDOVER_S = 0.06  # caller frames still arriving: sending silence as well would double the stream's rate
 FATAL_CODES = {"invalid_api_key", "authentication_error", "unauthorized", "quota_exceeded", "agent_not_found"}
 _END = object()
 _SECRET_KEYS = {"xi-api-key", "authorization", "api_key"}
@@ -113,6 +114,7 @@ class ElevenLabsVoiceAdapter:
         self._answered = False  # agent_response or tool call seen for the open turn: only audio silence is awaited
         self._close_timer: asyncio.TimerHandle | None = None
         self._silence: asyncio.Task | None = None
+        self._last_input = 0.0
         self._turn_no_at_request = self._user_at_request = 0
         self._ws = None
         self._reader: asyncio.Task | None = None
@@ -235,6 +237,7 @@ class ElevenLabsVoiceAdapter:
             raise ValueError("INVALID_AUDIO")
         if metadata.get("sample_rate", SAMPLE_RATE) != SAMPLE_RATE:
             raise ValueError("INVALID_AUDIO_RATE")
+        self._last_input = time.monotonic()
         await self._send({"user_audio_chunk": base64.b64encode(data).decode()})
 
     async def send_text(self, text: str, *, respond: bool = True) -> None:
@@ -243,7 +246,7 @@ class ElevenLabsVoiceAdapter:
 
     async def request_turn(self) -> None:
         """Server VAD owns turn detection and there is no commit message. It only decides once it hears silence, and
-        the caller's stream stops at its last frame, so keep real-time silence flowing until the server answers."""
+        the caller's stream stops, so keep real-time silence flowing from then until the server answers."""
         self._turn_no_at_request, self._user_at_request = self._turn_no, self._user_item
         if self._silence is None or self._silence.done():
             self._silence = asyncio.get_running_loop().create_task(self._feed_silence())
@@ -251,11 +254,20 @@ class ElevenLabsVoiceAdapter:
     async def _feed_silence(self) -> None:
         frame = base64.b64encode(bytes(SAMPLE_RATE // 50 * 2)).decode()  # 20 ms
         try:
-            for _ in range(SILENCE_MAX_S * 50):
+            sent, due = 0, time.monotonic()
+            while sent < SILENCE_MAX_S * 50:
                 if self.closed or self._turn_no > self._turn_no_at_request or self._user_item > self._user_at_request:
                     return
+                now = time.monotonic()
+                if now - self._last_input < SILENCE_HANDOVER_S:
+                    await asyncio.sleep(0.005)
+                    continue
+                # One schedule, continuing from the last caller frame: the handover costs the stream no time.
+                due = max(due, self._last_input + 0.02, now - SILENCE_HANDOVER_S)
                 await self._send({"user_audio_chunk": frame})
-                await asyncio.sleep(0.02)
+                sent += 1
+                due += 0.02
+                await asyncio.sleep(max(0.0, due - time.monotonic()))
         except Exception:  # the connection closing ends the feed; the reader reports the loss
             return
 

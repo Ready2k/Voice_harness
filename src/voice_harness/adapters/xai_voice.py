@@ -37,6 +37,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from ..mock_provider import CapabilityUnsupported  # noqa: F401  (re-exported contract)
+from ..pacing import Pacer
 from . import (
     AUDIO_OVERFLOW_CODE,
     SUPPORTED,
@@ -548,9 +549,10 @@ async def _barge_in(adapter: XaiVoiceAdapter) -> dict[str, Any]:
     else:
         raise RuntimeError("no assistant audio before barge-in")
     started = time.monotonic()
+    pacer = Pacer()
     for o in range(0, len(pcm), 960):
         chunk = pcm[o:o + 960]
         await adapter.send_audio(chunk, {"sample_count": len(chunk) // 2, "sample_rate": SAMPLE_RATE})
-        await asyncio.sleep(0.02)
+        await pacer.wait(len(chunk) / (SAMPLE_RATE * 2))
     return {"barge_in": "synthetic_speech", "path": "provider_speech_detection", "turn_detection": "manual",
             "speech_ms": len(pcm) * 1000 // (SAMPLE_RATE * 2), "stream_s": round(time.monotonic() - started, 2)}

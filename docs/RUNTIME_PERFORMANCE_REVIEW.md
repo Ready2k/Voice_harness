@@ -7,6 +7,10 @@ No production code was changed by the review. No paid provider calls were made.
 
 **A second measurement fault, missed by this review, was found in that re-run and fixed:** the scripted runner did not act on a tool call until the caller's 1.2 s of trailing silence had been sent, inflating tool-answer latency for providers that call early (Nova, Gemini and slightly ElevenLabs). The review's statement that concurrency does not bias provider timings still holds; its coverage of harness-added latency was incomplete.
 
+**Further update, 2026-12-08: F4 and F12 are fixed, and a pacing check runs with the tests.** The telephone senders, AI-caller input, ElevenLabs silence feed and barge-in probes now share one deadline pacer (`pacing.py`). `tests/test_pacing.py` drives the telephone, AI-caller, ElevenLabs and GPT-Live senders against slow sends and fails any new loop that sleeps a fixed time after sending; before the fix the telephone senders took about 30% longer than the audio under a 5 ms send cost. The evidence write stays on the telephone send loop (F5): the schedule now absorbs it. No call was placed, so the effect at the far end is unmeasured.
+
+**The check work also found a fault introduced by the tool-call fix above:** ElevenLabs started its silence feed as speech ended, while the runner was still streaming trailing silence, so it received about twice real time. That could make its first-audio time look better. It is fixed. The 8 December re-run did not include ElevenLabs, so no published figure is affected.
+
 **Evidence tags used for every performance figure**
 
 | Tag | Meaning |

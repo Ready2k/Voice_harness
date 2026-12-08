@@ -8,6 +8,7 @@ import hashlib
 from .canonical import canonical_json
 from .live_scenario import CALLER_TRAIL_MS, CHUNK_MS, RATE, LiveScenarioRunner, apply_profile
 from .mcp_gateway import gateway
+from .pacing import Pacer
 from .resample import chunk
 from .semantic_checks import extract_claims
 
@@ -73,10 +74,11 @@ class RealtimeCaller:
 
     async def next_turn(self, delivered):
         if delivered:
+            pacer = Pacer()
             for _, pcm in delivered:
                 for part in chunk(pcm, RATE, CHUNK_MS):
                     await self.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE})
-                    await asyncio.sleep(CHUNK_MS / 1000)
+                    await pacer.wait(CHUNK_MS / 1000)
             await self.adapter.request_turn()
         else:
             await self.adapter.send_text("Begin your call now.")
@@ -199,10 +201,11 @@ class InteractiveScenarioRunner(LiveScenarioRunner):
                         return
                     if self.balance_delivered(delivered):
                         # Deliver the final response without eliciting another model generation.
+                        pacer = Pacer()
                         for unit_id, audio in delivered:
                             for part in chunk(audio, RATE, CHUNK_MS):
                                 await self.caller.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE})
-                                await asyncio.sleep(CHUNK_MS / 1000)
+                                await pacer.wait(CHUNK_MS / 1000)
                             self.engine.observe_playback(self.run_id, unit_id, len(audio) // 2)
                         reason = "objective_response_delivered"
                         return
