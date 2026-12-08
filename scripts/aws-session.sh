@@ -4,7 +4,8 @@
 # temporary credentials to .local/aws-session.env (git-ignored, mode 600) so
 # the harness can load them without pasting secrets into a chat.
 set -euo pipefail
-SRC="$HOME/Code_Projects/AntiGravity_projects/Voice_S2S/assume-role.sh"
+SRC="${VOICE_HARNESS_ROLE_SCRIPT:-$HOME/Code_Projects/Voice_S2S/assume-role.sh}"
+[ -f "$SRC" ] || { echo "role script not found: $SRC (set VOICE_HARNESS_ROLE_SCRIPT)" >&2; exit 2; }
 ROLE_ARN=$(sed -n 's/^ROLE_ARN="\(.*\)"/\1/p' "$SRC")
 MFA_SERIAL=$(sed -n 's/^MFA_SERIAL="\(.*\)"/\1/p' "$SRC")
 [ -n "${1:-}" ] || { echo "usage: $0 <MFA_CODE>" >&2; exit 2; }

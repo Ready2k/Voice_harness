@@ -60,4 +60,4 @@ Key invariants: evidence-write failure must block tool calls/releases; trace-exp
 
 - Database secret is `.local/postgres-password` (created by `make init`, git-ignored and excluded from builds). Evidence lives in the `voice-harness_evidence` volume, DB in `voice-harness_postgres-data`.
 - Port 8765 is used because 8000 was occupied on the dev host; PostgreSQL and OTLP ports stay internal to Compose.
-- `docs/VOICE_S2S_REUSE_AUDIT.md` records what was reused from the sibling `AntiGravity_projects/Voice_S2S` project.
+- `docs/VOICE_S2S_REUSE_AUDIT.md` records what was reused from the sibling `Voice_S2S` project.
