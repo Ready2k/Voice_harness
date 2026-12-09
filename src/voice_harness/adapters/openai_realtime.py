@@ -158,11 +158,10 @@ class OpenAIRealtimeAdapter:
         self.session_id = config.get("session_id")
         model = config.get("model_id", self._model)
         self._model = model
-        sep = "&" if "?" in self._url else "?"
         try:
             self._ws = await websockets.connect(
-                f"{self._url}{sep}model={model}",
-                additional_headers={"Authorization": f"Bearer {self._api_key}"},
+                self._connect_url(model),
+                additional_headers=self._auth_headers(),
                 max_size=None,
                 open_timeout=config.get("open_timeout", 15),
             )
@@ -179,17 +178,7 @@ class OpenAIRealtimeAdapter:
             vad if isinstance(vad, dict)
             else {"type": "server_vad", "interrupt_response": True, "create_response": True})
         self._server_vad = td is not None
-        session: dict[str, Any] = {
-            "type": "realtime",
-            "model": model,
-            "output_modalities": ["audio"],
-            "audio": {
-                "input": {"format": {"type": "audio/pcm", "rate": SAMPLE_RATE}, "turn_detection": td,
-                          "transcription": {"model": config.get("transcription_model", "gpt-4o-transcribe")}},
-                "output": {"format": {"type": "audio/pcm", "rate": SAMPLE_RATE},
-                           "voice": config.get("voice", "marin")},
-            },
-        }
+        session = self._session(config, td, model)
         if config.get("instructions"):
             session["instructions"] = config["instructions"]
         tools = [{"type": "function", "name": t["name"], "description": t.get("description", ""),
@@ -208,8 +197,32 @@ class OpenAIRealtimeAdapter:
                 waiter.cancel()
         return {
             "session_id": self.session_id,
-            "provider_session_id": (updated.get("session") or created.get("session") or {}).get("id"),
+            "provider_session_id": self._provider_session_id(updated.get("session") or created.get("session") or {}),
             "model_id": (updated.get("session") or {}).get("model", model),
+        }
+
+    # Hooks for wire-compatible services (adapters/polyai_realtime.py); OpenAI's own values are below.
+    def _connect_url(self, model: str) -> str:
+        sep = "&" if "?" in self._url else "?"
+        return f"{self._url}{sep}model={model}"
+
+    def _auth_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._api_key}"}
+
+    def _provider_session_id(self, session: dict[str, Any]) -> str | None:
+        return session.get("id")
+
+    def _session(self, config: dict[str, Any], td: dict[str, Any] | None, model: str) -> dict[str, Any]:
+        return {
+            "type": "realtime",
+            "model": model,
+            "output_modalities": ["audio"],
+            "audio": {
+                "input": {"format": {"type": "audio/pcm", "rate": SAMPLE_RATE}, "turn_detection": td,
+                          "transcription": {"model": config.get("transcription_model", "gpt-4o-transcribe")}},
+                "output": {"format": {"type": "audio/pcm", "rate": SAMPLE_RATE},
+                           "voice": config.get("voice", "marin")},
+            },
         }
 
     async def _wait_for(self, etype: str, timeout: float) -> dict:

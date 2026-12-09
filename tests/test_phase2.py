@@ -116,7 +116,7 @@ class CoverageTests(unittest.TestCase):
         s = summarize(list(r.values()))
         self.assertEqual(s["verified_count"], 0)
         self.assertIsNone(s["ranking"])
-        self.assertEqual(len(s["items"]), 6)
+        self.assertEqual(len(s["items"]), 7)
 
     def test_verified_requires_ac09_bound_to_report(self):
         rid = self.reg()["openai"].capability_report_id
@@ -199,7 +199,7 @@ class CoverageTests(unittest.TestCase):
             h = {"Authorization": "Bearer t"}
             for path in ("/api/v1/providers", "/api/v1/providers/export"):
                 body = c.get(path, headers=h).json()
-                self.assertEqual(len(body["items"]), 6)
+                self.assertEqual(len(body["items"]), 7)
                 self.assertEqual(body["verified_count"], 0)
                 self.assertIsNone(body["ranking"])
 

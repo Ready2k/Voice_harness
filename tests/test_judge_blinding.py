@@ -35,6 +35,8 @@ PROFILES = {
                     "I am Gemini, a model made by Google DeepMind."),
     "elevenlabs-live": ("ElevenLabsVoiceAdapter", "api.elevenlabs.io", None, None, "toolu_eleven",
                         "Hi, ElevenLabs agent here, voice Matthew."),
+    "polyai-live": ("PolyAIRealtimeAdapter", "api.studio.poly.ai", None, "dialog-rsn-1.1", "call_poly1",
+                    "Hello, this is a PolyAI agent on Dialog-RSN-1."),
 }
 
 

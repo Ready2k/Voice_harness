@@ -70,7 +70,7 @@ for _name, _description in {
 
 LIVE_PROVIDERS = {"openai-live": "openai_live", "openai-realtime-live": "openai_realtime", "nova-sonic-live": "aws_nova_sonic",
                   "xai-voice-live": "xai_grok_voice", "gemini-live": "google_gemini_live",
-                  "elevenlabs-live": "elevenlabs_agents"}
+                  "elevenlabs-live": "elevenlabs_agents", "polyai-live": "polyai_dialog_rsn"}
 # The model under test, as recorded for judge independence checks (a judge must not be the tested model). A provider
 # built from several models lists them as ``components``; a judge matching any of them is the tested model.
 TESTED_MODELS = {
@@ -86,6 +86,8 @@ TESTED_MODELS = {
     # default (ELEVENLABS_AGENT_LLM overrides it at import), so an agent set up with another LLM must set that too.
     "elevenlabs-live": {"provider": "elevenlabs", "model_id": "elevenlabs-agent", "family": "elevenlabs_agents", "components": [
         {"role": "agent_llm", "model_id": os.environ.get("ELEVENLABS_AGENT_LLM") or "gemini-3.5-flash"}]},
+    # The service runs its current model whatever is requested; sessions report it, so a change shows as a mismatch
+    "polyai-live": {"provider": "polyai", "model_id": "dialog-rsn-1.1", "family": "polyai_dialog_rsn"},
 }
 
 
@@ -178,6 +180,11 @@ def requirements(provider_config_id, environ=None, *, manual=False, caller=None)
         ok, reason = elevenlabs_available(environ)
         if not ok:
             missing.append(reason)
+    elif provider_config_id == "polyai-live":
+        from .adapters.polyai_realtime import key_from_env
+
+        if not key_from_env(environ):
+            missing.append("NO_POLYAI_API_KEY")
     elif provider_config_id == "nova-sonic-live":
         from .adapters.nova_sonic import SESSION_ENV
 
@@ -193,7 +200,7 @@ def availability(provider_config_id, environ=None, *, manual=False, caller=None)
 
 
 FAMILIES = {"openai-live": "openai_live", "openai-realtime-live": "openai", "nova-sonic-live": "aws_nova_sonic", "xai-voice-live": "xai_grok_voice",
-            "gemini-live": "google_gemini_live", "elevenlabs-live": "elevenlabs_agents"}
+            "gemini-live": "google_gemini_live", "elevenlabs-live": "elevenlabs_agents", "polyai-live": "polyai_dialog_rsn"}
 
 
 def capability_binding(provider_config_id, now=None):
@@ -318,7 +325,8 @@ def session_metadata(provider_config_id, requested_model_id, receipt, connection
 # GPT-Live has no runtime user-message command, so its context is appended to the voice and backend instructions.
 CONTEXT_CHANNELS = {"openai-live": "instructions_append", "openai-realtime-live": "user_message_item",
                     "xai-voice-live": "user_message_item", "gemini-live": "user_turn_incomplete",
-                    "elevenlabs-live": "contextual_update", "nova-sonic-live": "interactive_user_turn"}
+                    "elevenlabs-live": "contextual_update", "nova-sonic-live": "interactive_user_turn",
+                    "polyai-live": "user_message_item"}
 
 
 def _adapter(provider_config_id, prompt_profile="standardised-v2"):
@@ -349,6 +357,11 @@ def _adapter(provider_config_id, prompt_profile="standardised-v2"):
 
         config.update(instructions=instructions, model_id=TESTED_MODELS[provider_config_id]["model_id"])
         return ElevenLabsVoiceAdapter(), config
+    if provider_config_id == "polyai-live":
+        from .adapters.polyai_realtime import PolyAIRealtimeAdapter
+
+        config.update(instructions=instructions, turn_detection="server_vad", model_id=TESTED_MODELS[provider_config_id]["model_id"])
+        return PolyAIRealtimeAdapter(), config
     from .adapters.nova_sonic import NovaSonicAdapter
 
     config.update(system_prompt=instructions, env=_nova_env())
@@ -363,7 +376,7 @@ MIC_VAD_PROVIDERS = ("openai-realtime-live", "xai-voice-live")
 # did not cut off a 600 ms hesitation for both providers in scripts/vad_calibration.py (31 Oct: 300 and 500 ms did at least once).
 NATIVE_VAD = {"silence_duration_ms": 700, "prefix_padding_ms": 300}
 # send_text(respond=False) supported: orchestrator context is added without asking for a reply.
-CONTEXT_ONLY = ("openai-live", "openai-realtime-live", "xai-voice-live", "gemini-live", "elevenlabs-live")
+CONTEXT_ONLY = ("openai-live", "openai-realtime-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live")
 
 
 def configure_transport(provider_config_id, config, caller_mode):
@@ -406,7 +419,7 @@ def configure_transport(provider_config_id, config, caller_mode):
         "caller_trailing_silence_ms": CALLER_TRAIL_MS if caller_mode != "human_microphone" else None,
         # Synthetic callers speak only after the previous reply would have finished playing, plus this gap.
         "caller_turn_gap_ms": CALLER_TURN_GAP_MS if caller_mode != "human_microphone" else None,
-        "client_truncation": provider_config_id in {"openai-realtime-live", "xai-voice-live"},
+        "client_truncation": provider_config_id in {"openai-realtime-live", "xai-voice-live", "polyai-live"},
         "turn_timeout_seconds": TURN_TIMEOUT_S if caller_mode != "human_microphone" else None,
         "response_audio_seconds": LIVE_LIMITS["response_audio_seconds"],
     }

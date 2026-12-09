@@ -107,6 +107,7 @@ SPEECH_END_SIGNALS = {
     "nova-sonic-live": {"userSpeechEnd"},
     "xai-voice-live": {"input_audio_buffer.speech_stopped"},
     "openai-realtime-live": {"input_audio_buffer.speech_stopped"},
+    "polyai-live": {"input_audio_buffer.speech_stopped"},
 }
 
 

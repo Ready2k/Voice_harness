@@ -117,7 +117,8 @@
         "nova-sonic-live",
         "xai-voice-live",
         "gemini-live",
-        "elevenlabs-live"
+        "elevenlabs-live",
+        "polyai-live"
       ],
       "title": "Provider Config Id",
       "type": "string"

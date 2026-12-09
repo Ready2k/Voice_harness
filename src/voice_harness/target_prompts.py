@@ -123,6 +123,10 @@ def instructions(profile, provider=None):
         return STANDARDISED_V2 + "\n# Live conversation\n" + ADVANCED_STYLE + "Delegate banking reasoning and tools to the backend; keep listening while it works.\n"
     if provider == "openai-realtime-live":
         return STANDARDISED_V2 + "\n# Personality and tone\n" + ADVANCED_STYLE + "\n# Pacing\nSpeak at an unhurried conversational pace.\n"
+    if provider == "polyai-live":
+        # PolyAI's prompting guide: plain-language instructions; turn-taking patience is described here, not tuned in VAD.
+        return (STANDARDISED_V2 + "\n# Spoken style\n" + ADVANCED_STYLE
+                + "\n# Callers\nCallers may pause mid-sentence while they find details; wait for them to finish.\n")
     raise ValueError("ADVANCED_PROMPT_REQUIRES_LIVE_PROVIDER")
 
 

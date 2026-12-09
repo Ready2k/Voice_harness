@@ -3618,7 +3618,8 @@
                 "nova-sonic-live",
                 "xai-voice-live",
                 "gemini-live",
-                "elevenlabs-live"
+                "elevenlabs-live",
+                "polyai-live"
               ]
             },
             "type": "array",
@@ -4315,7 +4316,8 @@
               "nova-sonic-live",
               "xai-voice-live",
               "gemini-live",
-              "elevenlabs-live"
+              "elevenlabs-live",
+              "polyai-live"
             ],
             "title": "Provider Config Id"
           },
@@ -4637,7 +4639,8 @@
               "nova-sonic-live",
               "xai-voice-live",
               "gemini-live",
-              "elevenlabs-live"
+              "elevenlabs-live",
+              "polyai-live"
             ],
             "title": "Provider Config Id",
             "default": "mock-banking-v1"
@@ -5011,7 +5014,7 @@
           },
           "provider_config_id": {
             "type": "string",
-            "pattern": "^(openai-live|openai-realtime-live|gemini-live|nova-sonic-live|xai-voice-live|elevenlabs-live)$",
+            "pattern": "^(openai-live|openai-realtime-live|gemini-live|nova-sonic-live|xai-voice-live|elevenlabs-live|polyai-live)$",
             "title": "Provider Config Id",
             "default": "openai-realtime-live"
           },

@@ -62,5 +62,5 @@ class TelephoneProviderTests(unittest.IsolatedAsyncioTestCase):
     def test_provider_options_report_missing_setup(self):
         with patch('voice_harness.telephone_providers.requirements', return_value=['NO_CONFIG']):
             options = provider_options({})
-        self.assertEqual(len(options), 6)
+        self.assertEqual(len(options), 7)
         self.assertTrue(all(p['missing'] == ['NO_CONFIG'] for p in options))

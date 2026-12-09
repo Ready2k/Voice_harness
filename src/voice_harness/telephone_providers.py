@@ -5,7 +5,7 @@ from .live_providers import LIVE_PROVIDERS, TESTED_MODELS, _nova_env, requiremen
 
 LABELS = {"openai-live": "OpenAI GPT-Live 1", "openai-realtime-live": "OpenAI Realtime", "gemini-live": "Google Gemini",
           "nova-sonic-live": "Amazon Nova Sonic", "xai-voice-live": "xAI Grok Voice",
-          "elevenlabs-live": "ElevenLabs Agents"}
+          "elevenlabs-live": "ElevenLabs Agents", "polyai-live": "PolyAI Dialog-RSN-1"}
 
 
 def provider_options(env):

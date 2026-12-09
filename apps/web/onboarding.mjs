@@ -12,6 +12,7 @@ const FIXES = {
   NO_XAI_API_KEY: "Set xAI_API_KEY in the server's .env, then restart the server.",
   NO_ELEVENLABS_API_KEY: "Set ELEVENLABS_API_KEY in the server's .env, then restart the server.",
   NO_ELEVENLABS_AGENT: "Create the harness agent on the server host: PYTHONPATH=src .venv/bin/python -m voice_harness.adapters.elevenlabs_agent setup.",
+  NO_POLYAI_API_KEY: "Set POLYAI_API_KEY in the server's .env (a Dialog-RSN-1 key from studio.poly.ai), then restart the server.",
   NO_GOOGLE_ADC: "Sign in on the server host: gcloud auth application-default login.",
   NO_GOOGLE_PROJECT: "Set GOOGLE_CLOUD_PROJECT on the server, or use ADC that carries a quota project.",
 };

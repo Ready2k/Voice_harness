@@ -66,7 +66,7 @@ class ProviderTransportTests(unittest.TestCase):
     def test_unsupported_truncation_is_disclosed(self):
         for provider in LIVE_PROVIDERS:
             profile = configure_transport(provider, {}, "fixed")
-            self.assertEqual(profile["client_truncation"], provider in {"openai-realtime-live", "xai-voice-live"})
+            self.assertEqual(profile["client_truncation"], provider in {"openai-realtime-live", "xai-voice-live", "polyai-live"})
 
     def test_unknown_provider_or_input_mode_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "NOT_A_LIVE_PROVIDER"):

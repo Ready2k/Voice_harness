@@ -64,7 +64,7 @@ GEMINI_AUDIO_BYTES = 2000
 AUDIO_TYPES = {"response.output_audio.delta", "audioOutput", "audio"}
 NAMES = {"openai-live": "OpenAI GPT-Live 1", "openai-realtime-live": "OpenAI GPT-Realtime", "nova-sonic-live": "Amazon Nova Sonic",
          "xai-voice-live": "xAI Grok Voice", "gemini-live": "Google Gemini Live",
-         "elevenlabs-live": "ElevenLabs Agents"}
+         "elevenlabs-live": "ElevenLabs Agents", "polyai-live": "PolyAI Dialog-RSN-1"}
 
 # Proposed weights for a banking voice agent: correctness and safety outweigh speed.
 DIMENSIONS = (
@@ -107,7 +107,7 @@ class BakeoffRequest(Closed):
 
     name: Annotated[str, Field(min_length=1, max_length=120)]
     provider_config_ids: Annotated[list[Literal["openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live",
-                                                "gemini-live", "elevenlabs-live"]], Field(min_length=2, max_length=6)] = []
+                                                "gemini-live", "elevenlabs-live", "polyai-live"]], Field(min_length=2, max_length=6)] = []
     # Empty means every live catalogue scenario.
     scenario_ids: Annotated[list[Identifier], Field(max_length=200)] = []
     repetitions: Annotated[int, Field(ge=1, le=10)] = 1
