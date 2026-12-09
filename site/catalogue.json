@@ -1,6 +1,87 @@
 {
-  "latest": "2026-12-08",
+  "latest": "2026-12-09",
   "entries": [
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/verified-prompt-bindings.json",
+      "title": "verified prompt bindings",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 15591,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/verified-prompt-bindings.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/status.json",
+      "title": "status",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 10951,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/status.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/run-notes.md",
+      "title": "run notes",
+      "date": "2026-12-09",
+      "kind": "Notes",
+      "size": 3665,
+      "url": "https://github.com/Ready2k/Voice_harness/blob/main/artifacts/bakeoff-2026-12-09-polyai-nova/run-notes.md",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/report.json",
+      "title": "report",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 1185233,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/report.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/report.html",
+      "title": "report",
+      "date": "2026-12-09",
+      "kind": "Web report",
+      "size": 875334,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/report.html",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/prompts.json",
+      "title": "prompts",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 15591,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/prompts.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/payload.json",
+      "title": "payload",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 1300107,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/payload.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/launch.json",
+      "title": "launch",
+      "date": "2026-12-09",
+      "kind": "Data",
+      "size": 367,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/launch.json",
+      "group": "//Users"
+    },
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/index.html",
+      "title": "index",
+      "date": "2026-12-09",
+      "kind": "Web report",
+      "size": 792,
+      "url": "artifacts/bakeoff-2026-12-09-polyai-nova/index.html",
+      "group": "//Users"
+    },
     {
       "path": "reports/latency-benchmark-2026-12-08.html",
       "title": "latency benchmark 2026 12 08",
@@ -8,6 +89,15 @@
       "kind": "Web report",
       "size": 7213,
       "url": "reports/latency-benchmark-2026-12-08.html",
+      "group": "//Users"
+    },
+    {
+      "path": "docs/HISTORY_REWRITE_2026-12-08.md",
+      "title": "HISTORY REWRITE 2026 12 08",
+      "date": "2026-12-08",
+      "kind": "Notes",
+      "size": 624,
+      "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/HISTORY_REWRITE_2026-12-08.md",
       "group": "//Users"
     },
     {
@@ -6108,7 +6198,7 @@
       "title": "RUNTIME PERFORMANCE REVIEW",
       "date": "",
       "kind": "Notes",
-      "size": 39694,
+      "size": 44632,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/RUNTIME_PERFORMANCE_REVIEW.md",
       "group": "//Users"
     },
@@ -6369,7 +6459,7 @@
       "title": "DELEGATE PHONE RUNBOOK",
       "date": "",
       "kind": "Notes",
-      "size": 28529,
+      "size": 28768,
       "url": "https://github.com/Ready2k/Voice_harness/blob/main/docs/DELEGATE_PHONE_RUNBOOK.md",
       "group": "//Users"
     },
@@ -9867,6 +9957,13 @@
     }
   ],
   "features": [
+    {
+      "path": "artifacts/bakeoff-2026-12-09-polyai-nova/report.html",
+      "title": "PolyAI Dialog-RSN-1 against Nova Sonic",
+      "description": "240 cells: PolyAI, newly added, against Nova Sonic on the standardised-v3 prompt, 40 scenarios, three repetitions. Nova leads clearly (120/120 runs passed against 101/120). PolyAI completed every scored task and held every identity gate, but read the balance as \u00a3123.45 instead of \u00a31,234.56 in 18 of 21 balance replies, and once looked up a balance the scenario forbids after correctly verifying the caller. Two providers only: not a new baseline; PolyAI cost unpriced.",
+      "status": "Comparison",
+      "date": "2026-12-09"
+    },
     {
       "path": "artifacts/bakeoff-2026-11-03-v3-six/report.html",
       "title": "Standardised-v3 bake-off \u00b7 six providers",
