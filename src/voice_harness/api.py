@@ -41,6 +41,7 @@ from .contracts import AudioInputPayload, CancelRun, HoldRequest, ManualSessionC
 from .cost_api import register_cost_routes
 from .cost_recorder import CostMeteredJudge
 from .coverage import FAMILIES, build_registry, probe_events, summarize
+from .diagnostics import restricted_diagnostics
 from .engine import Engine
 from .evidence import Evidence
 from .exports import download_links
@@ -759,6 +760,16 @@ def create_app(
     def operator_only(request: Request):
         if request.state.role != "operator":
             raise HTTPException(403, "FORBIDDEN")
+
+    @app.get("/api/v1/runs/{run_id}/restricted-diagnostics", dependencies=[Depends(auth)])
+    def run_restricted_diagnostics(request: Request, run_id: str):
+        """Values the ledger redacts (e.g. challenge answers), for troubleshooting. Operator-only."""
+        operator_only(request)
+        try:
+            database.get(run_id)
+        except KeyError as error:
+            raise HTTPException(404, "RUN_NOT_FOUND") from error
+        return restricted_diagnostics(database, run_id)
 
     @app.post("/api/v1/signing/rotate", dependencies=[Depends(auth)])
     def signing_rotate(request: Request, body: dict | None = None):

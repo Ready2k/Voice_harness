@@ -133,6 +133,15 @@ def scrub_projections(tx, database, run_id, tombstoned, now):
         if row["judge_run_id"] in tombstoned:
             tx.db.execute("UPDATE harness_judge_findings SET rationale='' WHERE finding_id=?", (row["finding_id"],))
             scrubbed += 1
+    for row in tx.db.execute(
+        "SELECT call_id, field, event_id FROM harness_restricted_diagnostics WHERE run_id=?", (run_id,)
+    ).fetchall():
+        if row["event_id"] in tombstoned:
+            tx.db.execute(
+                "DELETE FROM harness_restricted_diagnostics WHERE run_id=? AND call_id=? AND field=?",
+                (run_id, row["call_id"], row["field"]),
+            )
+            scrubbed += 1
     return scrubbed
 
 

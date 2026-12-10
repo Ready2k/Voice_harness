@@ -1023,6 +1023,60 @@
         }
       }
     },
+    "/api/v1/runs/{run_id}/restricted-diagnostics": {
+      "get": {
+        "summary": "Run Restricted Diagnostics",
+        "description": "Values the ledger redacts (e.g. challenge answers), for troubleshooting. Operator-only.",
+        "operationId": "run_restricted_diagnostics_api_v1_runs__run_id__restricted_diagnostics_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/signing/rotate": {
       "post": {
         "summary": "Signing Rotate",

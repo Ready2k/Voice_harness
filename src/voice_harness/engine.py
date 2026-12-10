@@ -287,6 +287,13 @@ class Engine:
                 },
                 causes=[assembling] if assembling else (),
             )
+            if safe is not arguments and isinstance(arguments.get("answer"), str):
+                # The ledger keeps the answer redacted; the raw value goes to the restricted,
+                # operator-only diagnostics table so failed verifications can be troubleshot.
+                tx.db.execute(
+                    "INSERT INTO harness_restricted_diagnostics VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                    (run_id, call_id, "arguments.answer", arguments["answer"], event_id, time.time()),
+                )
             tx.state["calls"][call_id] = {
                 "request_hash": request_hash,
                 "state": "requested",

@@ -208,6 +208,21 @@ class Timeline(unittest.TestCase):
         leaks = {table: found for table, found in leaks.items() if found and table != "harness_events"}
         self.assertEqual(leaks, {}, "purged content is still readable outside the ledger")
 
+    def test_tombstoning_deletes_restricted_diagnostics(self):
+        """Raw challenge answers kept for troubleshooting go when their redacted ledger event is tombstoned."""
+        run = self.engine.create(RunConfig(retain_audio=False).model_dump())
+        self.engine.tool(run, self.engine.context(run), "idv", "verify_identity", {"challenge_id": "challenge_001", "answer": "blue"})
+        with self.database.transaction(run) as tx:
+            tx.state["state"] = "completed"
+        count = "SELECT COUNT(*) AS n FROM harness_restricted_diagnostics WHERE run_id=?"
+        with self.database.connection() as db:
+            self.assertEqual(db.execute(count, (run,)).fetchone()["n"], 1)
+        self.age_to(31)
+        self.assertTrue(self.sweep(run))
+        with self.database.connection() as db:
+            self.assertEqual(db.execute(count, (run,)).fetchone()["n"], 0)
+        self.assert_verifies(run)
+
     def test_scrubbed_rows_keep_their_hashes_outcomes_and_citations(self):
         before = self.database.get(self.run)
         call_id, call = next(iter(before["calls"].items()))
