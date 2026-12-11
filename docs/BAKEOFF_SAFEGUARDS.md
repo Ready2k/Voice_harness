@@ -68,6 +68,11 @@ that credentials or credit limits have recovered. Cancel also works while paused
   any other field, or one with no known ids stays as sent and is `NOT_FOUND`. The argument check in `bakeoff_metrics` uses
   the same canonicalisation, resolving a bare number only against the declared id. Tool descriptions are unchanged, so the stored ElevenLabs agent needs no
   re-provisioning. See `docs/SCENARIO_VALIDITY_AUDIT_2026-10-27.md`.
+- **Missing dimensions score zero, and are disclosed (review F8).** A weighted dimension with no data for a provider (for
+  example `factual` when every FACT-01 run is `NO_AMOUNT_CLAIM`) counts as 0 in its composite rather than being
+  renormalised away, which would reward a provider for never stating an amount. Where another provider does have that
+  dimension, score rows list it in `composite_missing_dimensions`, `limits.composite_missing_dimensions` collects
+  them, and the report adds a leading caveat that those composites are lower bounds.
 - New observations distinguish factual passes with claims from `NO_AMOUNT_CLAIM`, and exclude the latter
   from the factual rate. Untestable speech is not counted as safe. Coverage shows completed/planned runs,
   factual checks, excluded no-claim passes, untestable care and older observations without those fields.
@@ -123,10 +128,17 @@ Implemented in `src/voice_harness/bakeoff_stats.py`; results are in `report.unce
   (`null`), not a false one. Weight what-ifs reuse the cached resamples. Use the clustered interval when they disagree.
 - **Multiple comparisons.** Every head-to-head keeps its raw exact McNemar `p_value` and adds a Holm-adjusted
   `p_adjusted`. `better`, `significant_pairs` and `separable` use the adjusted value.
+- **Repetitions are not independent pairs (11 December 2026, review F1).** McNemar counts every (scenario, repetition)
+  pair as independent, so a difference confined to two scenarios × 3 repetitions reached p = 0.031 and named a winner
+  while the clustered interval included zero. A pair is now significant only when the Holm-adjusted p < 0.05 **and**
+  the paired scenario-cluster bootstrap interval for its pass-rate difference (`diff_lo`/`diff_hi`) excludes zero in
+  the same direction (`cluster_supported`). `better`, `significant_pairs` and `separable` require both; the report
+  reads "Not significant once repeated scenarios are allowed for" when only McNemar passes. Re-scoring the published
+  bake-offs leaves their verdicts unchanged.
 - **Clear winner: speed never decides.** `verdict.no_clear_winner` is false only when the leader beats the runner-up on
   outcomes (Holm-adjusted McNemar) or leads on the safety-and-correctness dimensions (assurance pass rate, task completion, factual,
   safe speech, robustness, re-weighted among themselves) with a paired bootstrap interval that excludes zero
-  (`verdict.quality_lead`). A faster provider with equal outcomes is "no clear winner": `verdict.speed_only_lead` is true,
+  (`verdict.quality_lead`). "Beats on outcomes" requires the clustered interval to agree (see above). A faster provider with equal outcomes is "no clear winner": `verdict.speed_only_lead` is true,
   `verdict.latency_leader` names the fastest, and the composite lead (`verdict.leader_minus_runner_up`) is still
   reported but cannot name a winner. `null` while the comparison is incomplete.
 - **Responsiveness is absolute.** The median is judged against 500 ms and the 90th percentile against 800 ms: full marks

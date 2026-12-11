@@ -52,18 +52,17 @@ def reviewer_may(method: str, path: str = "") -> bool:
 
 
 def restrict_bundle(bundle: dict) -> dict:
-    """Reviewer export: ledger and manifest, with raw audio bytes withheld."""
+    """Reviewer copy of a bundle: raw audio bytes withheld, everything else as sealed.
+
+    The manifest, its hash and its signature are left untouched, so the copy still verifies offline
+    (``verify_bundle`` accepts an artifact marked ``withheld_for_role`` whose hash the signed manifest lists, and
+    reports it as withheld rather than checked). The role view is described outside the manifest."""
     restricted = dict(bundle)
     restricted["artifacts"] = [
         {**a, "data_hex": None, "available": False, "withheld_for_role": "reviewer"}
         for a in bundle.get("artifacts", [])
     ]
-    manifest = dict(bundle.get("manifest", {}))
-    manifest["export_type"] = "reviewer_restricted"
-    restricted["manifest"] = manifest
-    # The role-restricted view is a different manifest, so the original signature
-    # no longer applies; it is an unsigned convenience view, never a release export.
-    restricted.pop("signature", None)
+    restricted["role_view"] = {"role": "reviewer", "export_type": "reviewer_restricted", "withheld": ["artifact_bytes"]}
     return restricted
 
 

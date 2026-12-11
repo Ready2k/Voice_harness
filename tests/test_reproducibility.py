@@ -40,11 +40,17 @@ def normalized_ledger(events):
     def ordinal(match):
         return seen.setdefault(match.group(0), f"{match.group(0).split('_')[0]}#{len(seen)}")
 
+    # A request carrying a redacted secret is committed with an HMAC keyed by the run's random isolation key
+    # (engine.tool_request_hash), so that hash differs per run by design; it becomes an ordinal like any random id.
+    keyed = {e["content"]["argument_hash"] for e in events
+             if e["type"] == "tool.requested" and (e.get("redaction") or {}).get("applied")}
     rows = []
     for event in events:
         kept = strip({key: value for key, value in event.items() if key not in VOLATILE})
         kept["event_ref"] = event["event_id"]
         text = TIMESTAMP.sub("<timestamp>", json.dumps(kept, sort_keys=True, default=str))  # tool results carry as_of
+        for value in keyed:
+            text = text.replace(value, seen.setdefault(value, f"keyed#{len(seen)}"))
         rows.append(ID.sub(ordinal, text))
     return hashlib.sha256(canonical_json(rows)).hexdigest(), rows
 

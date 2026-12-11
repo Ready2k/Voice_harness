@@ -43,7 +43,7 @@ from .cost_recorder import CostMeteredJudge
 from .coverage import FAMILIES, build_registry, probe_events, summarize
 from .diagnostics import restricted_diagnostics
 from .engine import Engine
-from .evidence import Evidence
+from .evidence import Evidence, provider_section
 from .exports import download_links
 from .inbound_queue import InboundQueue
 from .judges import service as judge_service
@@ -693,6 +693,7 @@ def create_app(
             None,
         )
         artifacts = state["artifacts"].values()
+        provider = provider_section(state["config"], events)
         return {
             "run_id": run_id,
             "state": state["state"],
@@ -704,8 +705,9 @@ def create_app(
                 "version": state["config"].get("scenario_version"),
             },
             "provider_config_id": state["config"].get("provider_config_id"),
-            "capability_status": "mock_only",
-            "capability_report_id": "mock-fixture-v1",
+            # As the manifest reports it: the scripted fixture for mock runs, the session binding for live ones.
+            "capability_status": provider["capability_status"],
+            "capability_report_id": provider["capability_report_id"],
             "started_at": events[0]["occurred_at"] if events else None,
             "ended_at": events[-1]["occurred_at"] if terminal and events else None,
             "termination_reason": reason if terminal else None,

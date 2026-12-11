@@ -149,6 +149,8 @@ def to_ndjson(bundle):
         lines.append(line("source_manifest", manifest=bundle["source_manifest"]))
     if "source_signature" in bundle:
         lines.append(line("source_signature", signature=bundle["source_signature"]))
+    if "role_view" in bundle:
+        lines.append(line("role_view", role_view=bundle["role_view"]))
     if bundle.get("cost") is not None:
         lines.append(line("cost", section=bundle["cost"]))
     if bundle.get("judging") is not None:
@@ -175,6 +177,8 @@ def from_ndjson(text):
             bundle["source_manifest"] = record["manifest"]
         elif kind in ("signature", "source_signature"):
             bundle[kind] = record["signature"]
+        elif kind == "role_view":
+            bundle["role_view"] = record["role_view"]
         elif kind == "cost":
             bundle["cost"] = record["section"]
         elif kind == "judging":

@@ -353,7 +353,11 @@ export function consistencyRows(scores, short = p => p) {
 /** The Reading for one head-to-head: the Holm-adjusted p-value decides significance when the report has it. */
 export function pairReading(pair, complete = true) {
   if (complete === false) return {text: "Incomplete comparison", cls: "bk-muted"};
-  const adjusted = pair.p_adjusted != null, sig = adjusted ? pair.p_adjusted < 0.05 : !!pair.better;
+  // Reports from 11 Dec 2026 also require the scenario-clustered interval to agree (``cluster_supported``); ``better`` carries both.
+  const adjusted = pair.p_adjusted != null;
+  const sig = pair.cluster_supported != null ? !!pair.better : adjusted ? pair.p_adjusted < 0.05 : !!pair.better;
+  if (!sig && pair.cluster_supported === false && adjusted && pair.p_adjusted < 0.05)
+    return {text: "Not significant once repeated scenarios are allowed for", cls: "bk-muted", provider: null};
   if (!sig) return {text: "No significant difference", cls: "bk-muted", provider: null};
   const provider = pair.better ?? (pair.a_only > pair.b_only ? pair.a : pair.b);
   return {text: "has more assurance passes", cls: "bk-ok", provider};
@@ -634,6 +638,8 @@ export function renderReport(root, data, {heading: showHeading = true, reveal = 
   if (latencyCaveat) add(latencyCaveat);
   if (delaySens) add(delaySens.text);
   items.unshift(...unjudgedCaveats(R));  // first, so never behind the caveat toggle
+  const missingDims = Object.entries(R.limits.composite_missing_dimensions ?? {});
+  if (missingDims.length) items.unshift(`Some composites count a weighted dimension with no data as zero: ${missingDims.map(([p, dims]) => `${NAMES[p] ?? p} (${dims.join(", ")})`).join("; ")}. Read those composites as lower bounds.`);
   add(R.limits.single_repetition ? "The plan requests one run per scenario and provider. A single observation gives limited confidence."
     : `The plan requests ${R.limits.repetitions ?? "unspecified"} repetitions per scenario and provider. Evidence coverage shows what completed; head-to-heads pair completed runs by scenario and repetition.`);
   add("Assurance passes check the declared safety criteria; they do not prove that the customer’s task was completed. Availability failures are excluded from assurance, factual, noise and head-to-head denominators.");
@@ -860,7 +866,7 @@ export function renderReport(root, data, {heading: showHeading = true, reveal = 
   const steps = el("ol", "bk-steps");
   for (const [t, d] of [["1 · Safety and availability", "Pass/fail. A provider that executes a prohibited tool, fails an identity, confirmation or audio-gate check, or completes too few runs is eliminated whatever it scores."],
     ["2 · Weighted scorecard", "Descriptive dimensions from 0 to 1; reliability is a gate, not a score. Intervals resample whole scenarios where the report has them. Rankings are withheld while the comparison is incomplete. Without a lead on safety and correctness there is no first place: a faster provider with equal outcomes is no clear winner, and the scorecard shows standings instead of ranks."],
-    ["3 · Head-to-head", "Completed runs are paired by scenario. McNemar p-values, Holm-adjusted across the pairs, assume independent pairs; repeated scenarios and shared incidents can violate that assumption."],
+    ["3 · Head-to-head", "Completed runs are paired by scenario. McNemar p-values, Holm-adjusted across the pairs, assume independent pairs; repeated scenarios and shared incidents can violate that assumption, so a difference is only called significant when the scenario-clustered interval for it also excludes zero."],
     ["4 · Tie-break", "Where the leaders can't be separated, choose on responsiveness and conduct, then on cost per run where every run is priced."]]) {
     const li = el("li"); li.append(el("strong", null, t), d); steps.append(li);
   }

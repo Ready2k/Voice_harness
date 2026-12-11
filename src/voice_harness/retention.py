@@ -5,7 +5,10 @@ The ledger stays hash-chained.  An expired event keeps its envelope identity
 but its `content`, native provider payload and causation edges are replaced by a
 `tombstone` record.  The retained `event_hash` is the hash of the *original*
 envelope, so it can no longer be recomputed; `verify_bundle` therefore checks
-chain linkage for tombstones and cross-checks the manifest's tombstone list.
+chain linkage for tombstones and cross-checks the manifest's tombstone list.  Each
+listed record carries `payload_sha256`, the hash of the whole tombstoned payload, so
+the signed manifest binds the retained envelope (type, source, timestamps) and the
+tombstone's `content_sha256`, not just its chain fields.
 Nothing here rewrites a payload while pretending its hash still covers it.
 """
 
@@ -203,8 +206,11 @@ def purge_metadata(evidence, run_id, *, ttl=METADATA_TTL_SECONDS):
         return sequences
 
 
-def tombstone_records(events):
-    """Manifest listing derived from the ledger itself (ordered by sequence)."""
+def tombstone_records(events, *, legacy=False):
+    """Manifest listing derived from the ledger itself (ordered by sequence).
+
+    ``payload_sha256`` binds the whole tombstoned payload. ``legacy`` reproduces the form manifests used before it
+    existed (11 Dec 2026), which bound only the chain fields; ``tombstones_match`` accepts either."""
     return [
         {
             "sequence": e["sequence"],
@@ -212,10 +218,19 @@ def tombstone_records(events):
             "event_hash": e["event_hash"],
             "tombstoned_at": e["tombstone"]["tombstoned_at"],
             "reason": e["tombstone"]["reason"],
+            **({} if legacy else {"payload_sha256": digest(e)}),
         }
         for e in events
         if is_tombstone(e)
     ]
+
+
+def tombstones_match(listed, events):
+    """Whether a manifest's tombstone list matches the ledger. A list whose records carry ``payload_sha256`` must match
+    in full; an older list without it can only bind the chain fields, and verifiers should treat it as weaker."""
+    if any("payload_sha256" in r for r in listed if isinstance(r, dict)):
+        return listed == tombstone_records(events)
+    return listed == tombstone_records(events, legacy=True)
 
 
 def tombstone_valid(payload):

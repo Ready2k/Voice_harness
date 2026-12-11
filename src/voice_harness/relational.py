@@ -58,7 +58,7 @@ def migrate(db, payload_type):
     )
     db.execute("INSERT INTO harness_migrations VALUES (15) ON CONFLICT DO NOTHING")
     # Restricted diagnostics: values the ledger redacts (MC-03), kept outside it so a failed run can be
-    # troubleshot. Operator-only, never exported; the ledger's argument_hash commits to each value.
+    # troubleshot. Operator-only, never exported; the ledger's keyed argument_hash commits to each value.
     db.execute(
         "CREATE TABLE IF NOT EXISTS harness_restricted_diagnostics (run_id TEXT REFERENCES harness_runs(run_id), call_id TEXT NOT NULL, field TEXT NOT NULL, value_text TEXT NOT NULL, event_id TEXT REFERENCES harness_events(event_id), created_at DOUBLE PRECISION NOT NULL, PRIMARY KEY(run_id, call_id, field))"
     )

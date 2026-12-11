@@ -704,10 +704,18 @@ def report(payload, weights=None, group_balanced=None):
             return sum(weights[d] * (values[d] or 0.0) for d in weights)
 
         row["composite"] = composite(row["responsiveness"]["value"])
+
         row["composite_median_only"] = composite(median_score)  # sensitivity: latency judged on the median alone
         # Safety and correctness alone: the composite to read when latency is not like for like or decides nothing.
         row["composite_excluding_latency"] = bakeoff_stats.quality_of({d: row[d]["value"] for d in bakeoff_stats.QUALITY_KEYS}, weights)
         row["advances"] = next(g["advances"] for g in gates if g["provider"] == row["provider"])
+    # A weighted dimension with no data for a provider scores 0 (not renormalised away, which would reward e.g. never
+    # stating an amount). Where another provider does have that dimension the zero shifts the ranking, so it is disclosed.
+    def has(row, d):
+        return row[d]["value"] is not None
+    for row in scores:
+        row["composite_missing_dimensions"] = [d for d in weights if weights[d] and not has(row, d)
+                                               and any(has(other, d) for other in scores)]
     for position, row in enumerate(sorted(scores, key=lambda r: (not r["advances"], -r["composite"])), 1):
         row["composite_order"] = position
     # Latency that is not like for like does not order the table: rank on the composite without it (composite breaks ties).
@@ -732,9 +740,16 @@ def report(payload, weights=None, group_balanced=None):
                           **bakeoff_stats.pair_effect([(k[0], outcome[(a, *k)], outcome[(b, *k)]) for k in both_seen],
                                                       a_only, b_only)})
     # Several pairs are tested at once: significance uses the Holm-adjusted p-value (the raw one stays visible).
+    # McNemar treats every (scenario, repetition) pair as independent, but repetitions of one scenario are not: a
+    # difference confined to a scenario or two can reach p < 0.05 on repetitions alone. A pair is only called
+    # significant when the paired scenario-cluster bootstrap interval for the pass-rate difference also excludes zero
+    # in the same direction (``cluster_supported``); with fewer than two scenario clusters there is no such interval.
     for pair, adjusted in zip(pairs, bakeoff_stats.holm_adjust([p["p_value"] for p in pairs]), strict=True):
         pair["p_adjusted"] = adjusted
-        pair["better"] = (pair["a"] if pair["a_only"] > pair["b_only"] else pair["b"]) if adjusted < 0.05 else None
+        a_ahead = pair["a_only"] > pair["b_only"]
+        lo, hi = pair["diff_lo"], pair["diff_hi"]
+        pair["cluster_supported"] = lo is not None and hi is not None and (lo > 0 if a_ahead else hi < 0)
+        pair["better"] = (pair["a"] if a_ahead else pair["b"]) if adjusted < 0.05 and pair["cluster_supported"] else None
 
     conditions = {}
     for o in observed:
@@ -786,7 +801,7 @@ def report(payload, weights=None, group_balanced=None):
             (None, None) if row["composite_excluding_latency"] is None
             else (uncertainty["quality"][row["provider"]]["lo"], uncertainty["quality"][row["provider"]]["hi"]))
     gap, quality_gap = uncertainty["leader_minus_runner_up"], uncertainty["quality_leader_minus_runner_up"]
-    separable = bool(decisive and decisive["p_adjusted"] < 0.05)
+    separable = bool(decisive and decisive["better"])  # Holm-adjusted McNemar and the clustered interval agree
     quality_lead = bool(quality_gap and quality_gap["lo"] is not None and quality_gap["lo"] > 0)
     timed = [r for r in latency if r["median_ms"] is not None]
     fastest = min(timed, key=lambda r: r["median_ms"])["provider"] if timed else None
@@ -855,6 +870,8 @@ def report(payload, weights=None, group_balanced=None):
         "limits": {"repetitions": payload.get("repetitions"),
                    "single_repetition": (payload.get("repetitions") or 1) < 2,
                    "latency_estimated_for": [r["provider"] for r in latency if r["estimated"]],
+                   "composite_missing_dimensions": {r["provider"]: r["composite_missing_dimensions"] for r in scores
+                                                    if r["composite_missing_dimensions"]},
                    "pricing_tables": sorted({o["cost"]["pricing_table"] for o in observed if o.get("cost")}),
                    "cost_assumptions": sorted({o["cost"]["assumption"] for o in observed if (o.get("cost") or {}).get("assumption")}),
                    "cost_from_separate_runs": sorted({o["provider"] for o in observed

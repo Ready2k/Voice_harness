@@ -67,17 +67,24 @@ def _package_version(name: str) -> str | None:
         return None
 
 
+TOOL_ARGUMENT_KEYS = ("arguments", "args", "parameters")  # OpenAI/xAI/PolyAI, Gemini, ElevenLabs tool-call payloads
+
+
 def redact(obj: Any) -> Any:
-    """Return a log-safe copy: audio payloads are reduced to their length."""
+    """Return a log-safe copy: audio payloads are reduced to their length, credentials removed, and tool-call
+    arguments (which can carry a challenge answer, MC-03) reduced to their length."""
     if isinstance(obj, dict):
         out = {}
+        kind = str(obj.get("type", ""))
         for k, v in obj.items():
             if k in ("audio", "delta") and isinstance(v, str) and (
-                k == "audio" or "audio" in str(obj.get("type", "")) and "transcript" not in str(obj.get("type", ""))
+                k == "audio" or "audio" in kind and "transcript" not in kind
             ):
                 out[k] = f"<b64 len={len(v)}>"
             elif k.lower() in ("authorization", "api_key", "client_secret"):
                 out[k] = "<redacted>"
+            elif k in TOOL_ARGUMENT_KEYS or (k == "delta" and "function_call_arguments" in kind):
+                out[k] = f"<tool arguments redacted len={len(json.dumps(v)) if not isinstance(v, str) else len(v)}>"
             else:
                 out[k] = redact(v)
         return out

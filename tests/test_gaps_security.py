@@ -52,7 +52,8 @@ class RoleTests(Base):
                 self.assertEqual(response.status_code, 403, path)
                 self.assertEqual(response.json()["error"]["code"], "FORBIDDEN")
             export = client.get(f"/api/v1/runs/{run}/evidence", headers=reviewer).json()
-            self.assertEqual(export["manifest"]["export_type"], "reviewer_restricted")
+            self.assertEqual(export["role_view"]["export_type"], "reviewer_restricted")
+            self.assertEqual(export["manifest"]["export_type"], "standard")  # the sealed manifest is kept
             self.assertTrue(all(a["data_hex"] is None for a in export["artifacts"]))
             full = client.get(f"/api/v1/runs/{run}/evidence", headers=operator).json()
             self.assertEqual(full["manifest"]["export_type"], "standard")

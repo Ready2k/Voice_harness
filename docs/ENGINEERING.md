@@ -77,7 +77,7 @@ A new bake-off, not a rerun, is the way to test a changed prompt, scenario or ad
 ## Live provider benchmark (historical matrix runner)
 
 The `scripts/provider_matrix.py` flow below predates bake-offs. It ran 33 scenarios against the four providers then
-supported; the catalogue now has 40 scenarios and six provider configurations.
+supported; the catalogue now has 40 scenarios and seven provider configurations.
 
 New Gemini sessions use the pinned model `gemini-3.8-live` on Vertex AI in `us-central1`,
 with Application Default Credentials. The adapter resamples harness audio to 16 kHz mono PCM;
@@ -186,9 +186,12 @@ failed-closed row or a failed AC-09 leaves the family unverified. Families: `ope
 
 ## Security and secrets
 
-- Provider and judge keys come from the environment (`OPENAI_API_KEY`, `xAI_API_KEY`, `ELEVENLABS_API_KEY`) or cloud credentials (AWS
+- Provider and judge keys come from the environment (`OPENAI_API_KEY`, `xAI_API_KEY`, `ELEVENLABS_API_KEY`, `POLYAI_API_KEY`) or cloud credentials (AWS
   session, Google ADC). They must never be logged, echoed, committed or written into artifacts. Exports record
-  endpoint host, region and SDK versions, not credentials.
+  endpoint host, region and SDK versions, not credentials. Adapter debug logs mask audio and tool-call arguments
+  (`openai_realtime.TOOL_ARGUMENT_KEYS`); keep that true when adding an adapter.
+- Challenge answers (`engine.SECRET_ARGUMENTS`) are redacted in the ledger and hashed with the run's isolation key
+  (`engine.tool_request_hash`), so exports cannot be used to guess them. Add any new secret tool argument there.
 - Operator and reviewer tokens are separate roles, compared in constant time; the operator token is generated at
   `/data/operator-token` (mode 0600). The database secret is `.local/postgres-password`, git-ignored and excluded
   from builds.
@@ -204,7 +207,11 @@ failed-closed row or a failed AC-09 leaves the family unverified. Families: `ope
   for later revisions.
 - Verify any bundle offline: `python -m voice_harness verify-bundle BUNDLE --public-key KEYRING`. Without a key
   ring it exits 2 unless `--allow-unsigned` is given for a bundle that declares itself unsigned.
-- Retention purges leave tombstones; re-exporting after a purge produces a newly signed bundle.
+- Retention purges leave tombstones; re-exporting after a purge produces a newly signed bundle. The manifest binds each
+  tombstone's full record (`payload_sha256`).
+- Reviewer-role downloads withhold artifact bytes but keep the signed manifest, so they verify; `verify-bundle` reports
+  `artifacts_withheld`. The run view (`GET /api/v1/runs/{id}`) and the manifest derive capability status the same way
+  (`provider_section`).
 
 ## Working agreements
 
@@ -244,7 +251,7 @@ emulated commit). Method and results: `LATENCY_BENCHMARK_SPEC.md` and the publis
 
 Added 31 October 2026 after a review against public voice benchmarks. All additions are default-off or additive, so existing runs, hashes and checked-in reports are unchanged.
 
-- **pass^k.** `bakeoff.pass_all_repetitions` reports, per provider, scenarios passed on every repetition with a Wilson interval; incomplete scenarios are excluded and counted. Not part of the composite. The McNemar head-to-heads already use Holm-adjusted p-values.
+- **pass^k.** `bakeoff.pass_all_repetitions` reports, per provider, scenarios passed on every repetition with a Wilson interval; incomplete scenarios are excluded and counted. Not part of the composite. The McNemar head-to-heads already use Holm-adjusted p-values, and since 11 December 2026 a pair is `better` only if the scenario-clustered bootstrap interval also excludes zero (`cluster_supported`), because repetitions of one scenario are not independent. A composite dimension a provider lacks while another provider has it still scores 0 and is listed in `composite_missing_dimensions` and the report caveats.
 - **Opt-in scenarios.** `scenario_catalogue.OPT_IN` holds seven scenarios (self-correction, backchannel, aside, cough). `default_scenario_ids()` excludes them; name them with `--scenarios`. Superseded values are checked through `forbidden_arguments` (`metrics.forbidden_executed`). See `docs/REALISM_SCENARIOS.md`.
 - **Caller voices and line profile.** `caller_voice.PANEL` (non-default profiles force the OpenAI TTS backend, so they need `OPENAI_API_KEY`); `--line-profile telephone_narrowband` applies the narrowband profile to every scenario. It is a 24 to 8 kHz bandwidth emulation with noise, not G.711, and providers still receive 24 kHz audio.
 - **Human validation.** `scripts/human_validation_sample.py` draws a blind, seeded sample; `scripts/human_validation_score.py` reports agreement and kappa against the scorers and judges. See `docs/HUMAN_VALIDATION.md`.
@@ -260,7 +267,7 @@ Added 31 October 2026 after a review against public voice benchmarks. All additi
 | Bake-offs | `BAKEOFF_SAFEGUARDS.md`, `BAKEOFF_ASSESSORS.md`, `ADVANCED_FULL_BAKEOFF.md` |
 | Latency | `LATENCY_BENCHMARK_SPEC.md` |
 | Telephone and caller pilots | `DELEGATE_PHONE_RUNBOOK.md`, `INTERACTIVE_CALLER_SCOPE.md` |
-| Reviews and rechecks | `CODE_SPEC_*.md`, `PHASE_REVIEW_2026-10-18.md` |
+| Reviews and rechecks | `CODE_SPEC_*.md`, `PHASE_REVIEW_2026-10-18.md`, `INDEPENDENT_REVIEW_2026-12-10.md` (fixed 11 Dec) |
 | Reuse from the sibling project | `VOICE_S2S_REUSE_AUDIT.md` |
 
 ## Provider-native turn controls

@@ -58,7 +58,7 @@ from .elevenlabs_agent import (
     fingerprint,
     load_state,
 )
-from .openai_realtime import _package_version
+from .openai_realtime import TOOL_ARGUMENT_KEYS, _package_version
 
 log = logging.getLogger("voice_harness.adapters.elevenlabs_voice")
 
@@ -77,10 +77,12 @@ _AUDIO_KEYS = {"audio_base_64", "user_audio_chunk"}
 
 
 def redact(obj: Any) -> Any:
-    """Log-safe copy: audio payloads reduced to their length, credentials removed."""
+    """Log-safe copy: audio payloads reduced to their length, credentials and tool-call arguments (which can carry a
+    challenge answer, MC-03) removed."""
     if isinstance(obj, dict):
         return {k: (f"<b64 len={len(v)}>" if k in _AUDIO_KEYS and isinstance(v, str)
-                    else "<redacted>" if k.lower() in _SECRET_KEYS else redact(v)) for k, v in obj.items()}
+                    else "<redacted>" if k.lower() in _SECRET_KEYS or k in TOOL_ARGUMENT_KEYS else redact(v))
+                for k, v in obj.items()}
     if isinstance(obj, list):
         return [redact(v) for v in obj]
     return obj

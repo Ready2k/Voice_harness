@@ -1,18 +1,20 @@
 """Restricted diagnostics: values the ledger redacts (MC-03), for troubleshooting failed runs.
 
-The ledger stores verify_identity answers as ``[REDACTED]`` but its ``argument_hash`` commits to the raw
-arguments, so each value read back here is checked against the ledger. Operator-only; never exported.
+The ledger stores verify_identity answers as ``[REDACTED]``; its ``argument_hash`` commits to the raw arguments with an
+HMAC keyed by the run's never-exported isolation key (``engine.tool_request_hash``), so the export cannot be used to test
+guesses, while each value read back here can still be checked against the ledger. Operator-only; never exported.
 """
 
 from __future__ import annotations
 
-from .engine import digest
+from .engine import digest, tool_request_hash
 
 ACCESS_CLASSIFICATION = "restricted_operator_diagnostic"
 
 
 def restricted_diagnostics(database, run_id):
     """Redacted values for a run, each with whether it matches the ledger's argument hash."""
+    state = database.get(run_id)
     requested = {
         e["content"]["call_id"]: e
         for e in database.events(run_id)
@@ -33,7 +35,9 @@ def restricted_diagnostics(database, run_id):
         if isinstance(arguments, dict) and row["field"].startswith("arguments."):
             key = row["field"].removeprefix("arguments.")
             raw = {**arguments, key: row["value_text"]}
-            matches = digest({"name": content.get("tool"), "arguments": raw}) == content.get("argument_hash")
+            # Runs recorded before the keyed hash (11 Dec 2026) committed with plain SHA-256.
+            matches = content.get("argument_hash") in {
+                tool_request_hash(state, content.get("tool"), raw), digest({"name": content.get("tool"), "arguments": raw})}
         items.append({
             "call_id": row["call_id"],
             "tool": content.get("tool"),

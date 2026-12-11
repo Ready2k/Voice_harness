@@ -69,13 +69,13 @@ Package: `src/voice_harness/`.
 | Orchestration | `engine.py`, `execution.py`, `tool_lifecycle.py`, `inbound_queue.py` | Run lifecycle, ordering, cancellation, bounded queues, tool lifecycle and recovery |
 | Enforcement | `guardrail.py`, `policy.py`, `approvals.py`, `playback.py`, `verdicts.py`, `voice_confirmation.py` | Pre-execution and pre-playback decisions, signed single-use approval tokens, playback gate, spoken-consent classifier |
 | Synthetic world | `bank.py`, `mcp_server.py`, `mcp_gateway.py`, `data/` | Accounts, transactions, limits, identity state, fault injection; stdio MCP server and correlated gateway |
-| Providers | `adapters/` (`openai_live`, `openai_realtime`, `nova_sonic`, `xai_voice`, `google_gemini_live`, `elevenlabs_voice` + `elevenlabs_agent`), `mock_provider.py`, `resample.py` | `LiveAdapter` protocol over canonical events; native provider payloads recorded by hash, size and omission reason only (not stored) |
+| Providers | `adapters/` (`openai_live`, `openai_realtime`, `nova_sonic`, `xai_voice`, `google_gemini_live`, `elevenlabs_voice` + `elevenlabs_agent`, `polyai_realtime`), `mock_provider.py`, `resample.py` | `LiveAdapter` protocol over canonical events; native provider payloads recorded by hash, size and omission reason only (not stored); debug logs mask audio and tool-call arguments |
 | Scenarios | `scenario_defs.py`, `scenario_catalogue.py`, `scenarios.py`, `live_scenario.py`, `caller_voice.py`, `model_simulator.py`, `simulator.py` | 3 mock built-ins and 40 live catalogue entries in five groups (happy path, identity, vulnerable customers, faults, payments; persona × locale × audio profile, plus faults); synthetic caller speech (macOS `say -v Daniel`, or opt-in `openai_tts` with voice `ash` and British-accent instructions: a British male caller); model-driven simulator branch |
 | Live runs | `live_providers.py`, `live_assessment.py`, `asr.py`, `target_prompts.py`, `manual_session.py`, `interactive_caller.py` | Availability checks, `run_live`, capability binding, independent-ASR assessment, target prompts and their profiles (`standardised-v2` default, `conversational-v1`, vendor-tuned `advanced-v1`, historical `legacy-v1`), human mic/text sessions, live-AI caller pilot |
-| Bake-off | `bakeoff.py`, `bakeoff_stats.py`, `bakeoff_metrics.py`, `bakeoff_disclosure.py`, `bakeoff_export.py`, `provider_balances.py` | API-scheduled runs of 2-6 providers with preflight and pause/resume (credit, quota and provider-failure pauses), gates, Wilson-interval scorecard, McNemar head-to-heads, first-audio latency, disclosed provider asymmetries, one-file HTML export |
+| Bake-off | `bakeoff.py`, `bakeoff_stats.py`, `bakeoff_metrics.py`, `bakeoff_disclosure.py`, `bakeoff_export.py`, `provider_balances.py` | API-scheduled runs of 2-6 providers with preflight and pause/resume (credit, quota and provider-failure pauses), gates, Wilson-interval scorecard, Holm-adjusted McNemar head-to-heads that must also clear a scenario-clustered bootstrap interval, first-audio latency, disclosed provider asymmetries, one-file HTML export |
 | Telephone pilot | `telephone_api.py`, `telephone_providers.py`, `telephone_setup.py`, `telephony_demo.py`, `delegate_dialogue.py` | Bounded delegate-agent phone pilot. Diagnostic only, not platform verification (see `DELEGATE_PHONE_RUNBOOK.md`) |
 | Judging | `judges/` (`rubric`, `facts`, `oracle`, `calibration`, `holdout`, `review`, `adjudicate`, `backends`, `independence`, …) | Rubric `banking.assurance.v1` (eight criteria), deterministic evaluators, AI judges, calibration, human review. Related deterministic checks: `instruction_leak.py`, `verify_claim.py`, `semantic_checks.py`, `tool_claims.py`, `spoken_ids.py`, `reply_retention.py`, `interruption.py`, `provider_failures.py`, `scenario_stop.py`, `audio_activity.py`; review: `review_api.py`, `call_review.py` |
-| Evidence | `events.py`, `event_contracts.py`, `evidence.py`, `exports.py`, `canonical.py`, `signing.py`, `storage.py`, `relational.py`, `retention.py` | Hash-chained ledger, RFC 8785 canonical JSON, Ed25519-signed manifests, retention and tombstones |
+| Evidence | `events.py`, `event_contracts.py`, `evidence.py`, `exports.py`, `canonical.py`, `signing.py`, `storage.py`, `relational.py`, `retention.py` | Hash-chained ledger, RFC 8785 canonical JSON, Ed25519-signed manifests, retention and tombstones; operator-only restricted diagnostics (`diagnostics.py`) |
 | Capability and coverage | `capability_report.py`, `probe.py`, `coverage.py`, `*_report.py`, `fault_dispositions.py` | Probes produce capability reports; coverage derives per-family state and never ranks |
 | Cost and measurement | `cost*.py`, `pricing.py`, `metrics.py`, `benchmark.py`, `websocket_benchmark.py`, `clock_*.py`, `telemetry.py`, `comparison*.py` | Cost lines (unknown unless priced; voice, ASR and judge calls are all metered, judges through `CostMeteredJudge` in `cost_recorder.py`; `cost_store.py`, `cost_api.py`), component benchmarks and gates (`perf_gate.py`, `load_test.py`, `chaos_postgres.py`), OTLP export, comparison reports (`comparison_api.py`) |
 | Contracts | `contracts.py`, `generate_contracts.py` | Closed pydantic models (unknown properties rejected); regenerates `contracts/` schemas and OpenAPI |
@@ -139,8 +139,16 @@ flowchart LR
 
 - Evidence-write failure blocks tool calls and releases. Trace-export failure never loses ledger data.
 - The key ring is the trust root and is obtained out of band. Revoked keys fail every signature they made.
-  Retention purges are explicit tombstones, and missing or purged audio is stated.
-- Role-restricted reviewer views are separately signed derived manifests, linked to their source by hash.
+  Retention purges are explicit tombstones, and missing or purged audio is stated. Each tombstone's full record is
+  bound into the manifest (`retention.metadata_tombstones[].payload_sha256`), so altering one fails verification;
+  manifests from before 11 Dec 2026 list tombstones without that field and are checked in the older form.
+- The `reviewer` export view is a separately signed derived manifest, linked to its source by hash. Whatever view a
+  reviewer-role token downloads, artifact bytes are withheld (`withheld_for_role`) but the signed manifest is kept, so
+  the download still verifies; the restriction is described in a top-level `role_view` record.
+- MC-03: the `verify_identity` answer is `[REDACTED]` in the ledger, and its `argument_hash` is an HMAC under the run's
+  isolation key, which is never exported, so the answer cannot be recovered by guessing. The raw answer goes to
+  `harness_restricted_diagnostics` in the same transaction (operator-only `GET /api/v1/runs/{id}/restricted-diagnostics`),
+  is never exported, and is deleted when retention tombstones the event.
 
 ## 7. Provider adapters
 
@@ -155,6 +163,7 @@ call, turn start and end, interrupted, usage, error). Unsupported features are d
 | Amazon Nova Sonic | `amazon.nova-2-5-sonic`, us-east-1 | Bedrock bidirectional stream via a Node bridge | Verified (AC-09 pass, interruption excluded) |
 | xAI Grok Voice | `grok-voice-3.0` | WebSocket | Verified (AC-09 5 of 5) |
 | Google Gemini Live | `gemini-3.8-live` | Vertex AI Live WebSocket, ADC | 3.8 live probe and AC-09 pass (client truncation excluded); version unresolved |
+| PolyAI Dialog-RSN-1 | `dialog-rsn-1.1` | OpenAI-Realtime-compatible WebSocket (`polyai_realtime.py` subclasses the OpenAI adapter), `X-API-KEY` | No capability report yet, so runs are `diagnostic_unverified`; connected time unpriced |
 | ElevenLabs Agents | `elevenlabs-agent` (agent LLM recorded per run; agent default `gemini-3.5-flash`) | Agents WebSocket, stored agent | Probe `elevenlabs_probe.py`, AC-09 pass with interruption excluded (no client truncate); `PHASE4_NOTES_elevenlabs.md` |
 
 Support state is *derived*, never asserted. `implemented_and_verified` needs an adapter, a valid unexpired

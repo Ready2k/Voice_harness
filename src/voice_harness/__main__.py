@@ -62,7 +62,7 @@ def main() -> None:
     elif args.command == "verify-bundle":
         from pathlib import Path
 
-        from .evidence import verify_bundle
+        from .evidence import verify_bundle, withheld_artifacts
         from .signing import Keyring, SigningError, check_bundle_signature, load_keyring
 
         bundle = json.loads(Path(args.path).read_text())
@@ -83,7 +83,8 @@ def main() -> None:
         except (SigningError, OSError, ValueError) as error:
             signature = str(error) or "KEYRING_INVALID"
         valid = integrity and signature == "ok"
-        print(json.dumps({"verified": valid, "integrity": integrity, "signature": signature}))
+        print(json.dumps({"verified": valid, "integrity": integrity, "signature": signature,
+                          "artifacts_withheld": len(withheld_artifacts(bundle))}))
         if not valid:
             raise SystemExit(1)
     elif args.command == "signing-keys":

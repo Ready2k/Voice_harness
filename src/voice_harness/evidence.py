@@ -12,7 +12,14 @@ from .engine import digest, identifier
 from .exports import embedded_schemas, schema_digests, versions
 from .relational import upsert_hold
 from .reply_retention import summary as reply_summary
-from .retention import TERMINAL_STATES, is_tombstone, purge_metadata, tombstone_records, tombstone_valid
+from .retention import (
+    TERMINAL_STATES,
+    is_tombstone,
+    purge_metadata,
+    tombstone_records,
+    tombstone_valid,
+    tombstones_match,
+)
 
 
 def is_mock(config):
@@ -61,6 +68,16 @@ def provider_section(config, events):
     }
 
 
+TARIFF_LIMITATION = "Provider tariffs are not recorded; usage is only what the provider reported, with unknowns kept as unknown"
+PRICED_LIMITATION = ("Costs are priced from the tariff table named in the manifest's pricing section; usage is only what the "
+                     "provider reported, with unknowns kept as unknown")
+
+
+def priced_limitations(limitations):
+    """Limitations for a manifest whose cost section priced at least one line: the unrecorded-tariff caveat no longer holds."""
+    return [PRICED_LIMITATION if x == TARIFF_LIMITATION else x for x in limitations]
+
+
 def known_limitations(config, events):
     if is_mock(config):
         return [
@@ -74,7 +91,7 @@ def known_limitations(config, events):
         "Live provider run: a single sample; provider behaviour varies between runs",
         "Caller audio is synthesised speech; assessment is by an independent ASR, not physical audibility",
         "Software playback boundary only; physical audibility unknown",
-        "Provider tariffs are not recorded; usage is only what the provider reported, with unknowns kept as unknown",
+        TARIFF_LIMITATION,
         "Endpoint host, region and SDK versions are as reported by the adapter at session setup (no URL path, query or credentials)",
         "Capability status reflects the report bound at session setup; environment credentials are not verification",
         "Manifest is unsigned; tamper evidence is relative to an untrusted local root",
@@ -618,6 +635,7 @@ class Evidence:
             manifest["cost"] = cost.manifest_entry(cost_section)
             if cost_section["lines"]:
                 manifest["pricing"] = {k: cost_section["pricing"][k] for k in ("table_id", "version", "document_hash")}
+                manifest["known_limitations"] = priced_limitations(manifest["known_limitations"])
             cost_store.persist_lines(
                 self.database, tx.db, run_id, manifest["cost"]["section_hash"], cost_section["lines"]
             )
@@ -751,6 +769,11 @@ def _derivation_valid(bundle, manifest):
     )
 
 
+def withheld_artifacts(bundle):
+    """Hashes of artifacts whose bytes a role-restricted copy withheld: listed and bound, but not byte-checked."""
+    return [a["sha256"] for a in bundle.get("artifacts", []) if not a.get("available") and a.get("withheld_for_role")]
+
+
 def verify_bundle(bundle, keyring=None, *, allow_unsigned=None, revoked=()):
     """Offline integrity check; with ``keyring`` (or ``allow_unsigned=False``) also
     enforces the AC-08 signature policy.  ``allow_unsigned=True`` accepts a bundle
@@ -810,8 +833,10 @@ def verify_bundle(bundle, keyring=None, *, allow_unsigned=None, revoked=()):
                 return False
             previous = payload["event_hash"]
         listed = manifest.get("retention", {}).get("metadata_tombstones")
-        if listed is not None and listed != tombstone_records(events):
+        if listed is not None and not (isinstance(listed, list) and tombstones_match(listed, events)):
             return False
+        if listed is None and any(is_tombstone(e) for e in events):
+            return False  # a tombstone the manifest does not list is unbound
         if "schemas" in bundle and (
             {n: digest(s) for n, s in bundle["schemas"].items()}
             != manifest.get("schema_digests")
@@ -832,7 +857,9 @@ def verify_bundle(bundle, keyring=None, *, allow_unsigned=None, revoked=()):
                     or len(data) != artifact["size"]
                 ):
                     return False
-            elif artifact["sha256"] not in manifest["missing_artifacts"]:
+            elif artifact["sha256"] not in manifest["missing_artifacts"] and not artifact.get("withheld_for_role"):
+                # A role-withheld artifact (reviewer copy) is still bound by the signed artifact_hashes listing; only its
+                # bytes are unchecked, which withheld_artifacts() reports.
                 return False
         return True
     except (KeyError, ValueError, TypeError):

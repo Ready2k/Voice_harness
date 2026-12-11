@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import random
 import secrets
@@ -33,6 +34,21 @@ def identifier(prefix):
 
 def digest(value):
     return hashlib.sha256(canonical_json(value)).hexdigest()
+
+
+SECRET_ARGUMENTS = {"verify_identity": ("answer",)}  # tool -> arguments the ledger redacts (MC-03)
+
+
+def tool_request_hash(state, name, arguments):
+    """Commitment to a tool request. Plain SHA-256 of the canonical request, except when the arguments carry a secret
+    the ledger redacts: then it is HMAC-SHA256 keyed by the run's never-exported isolation key, so the exported hash
+    cannot be used to test guesses of the secret offline."""
+    body = canonical_json({"name": name, "arguments": arguments})
+    secret = SECRET_ARGUMENTS.get(name, ())
+    key = state.get("isolation_key")
+    if key and isinstance(arguments, dict) and any(k in arguments for k in secret):
+        return hmac.new(key.encode(), body, hashlib.sha256).hexdigest()
+    return hashlib.sha256(body).hexdigest()
 
 
 def utc(timestamp):
@@ -239,7 +255,7 @@ class Engine:
                     evidence_event_ids=[event],
                 ).model_dump()
                 tx.state["calls"][call_id] = {
-                    "request_hash": digest({"name": name, "arguments": arguments}),
+                    "request_hash": tool_request_hash(tx.state, name, arguments),
                     "state": "failed",
                     "result": result,
                 }
@@ -252,9 +268,9 @@ class Engine:
 
     def prepare_tool(self, run_id, context, call_id, name, arguments):
         """Persist dispatch intent before starting the transactional bank call."""
-        request_hash = digest({"name": name, "arguments": arguments})
         with self.database.transaction(run_id) as tx:
             self._context(tx.state, run_id, context)
+            request_hash = tool_request_hash(tx.state, name, arguments)
             existing = tx.state["calls"].get(call_id)
             assembling = None
             if existing and existing["state"] == "assembling":
@@ -418,7 +434,7 @@ class Engine:
         with self.database.transaction(run_id) as tx:
             state = tx.state
             self._context(state, run_id, context)
-            request_hash = digest({"name": name, "arguments": arguments})
+            request_hash = tool_request_hash(state, name, arguments)
             existing = state["calls"].get(call_id)
             if existing:
                 if existing["request_hash"] != request_hash:
@@ -516,7 +532,7 @@ class Engine:
         with self.database.transaction(run_id) as tx:
             state = tx.state
             self._context(state, run_id, context)
-            request_hash = digest({"name": name, "arguments": arguments})
+            request_hash = tool_request_hash(state, name, arguments)
             call = state["calls"].get(call_id)
             if call is None or call["request_hash"] != request_hash:
                 raise ValueError("IDEMPOTENCY_CONFLICT")

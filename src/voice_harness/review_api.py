@@ -67,17 +67,8 @@ def register_review_routes(app, database, evidence, auth):
         bundle = (
             reviewer_export(evidence, run_id) if view == "reviewer" else evidence.bundle(run_id)
         )
-        if request.state.role == "reviewer":
-            if view == "standard":
-                bundle = restrict_bundle(bundle)
-            else:  # derived view keeps its sealed manifest; raw audio bytes stay withheld from the role
-                bundle = {
-                    **bundle,
-                    "artifacts": [
-                        {**a, "data_hex": None, "available": False, "withheld_for_role": "reviewer"}
-                        for a in bundle["artifacts"]
-                    ],
-                }
+        if request.state.role == "reviewer":  # raw audio bytes stay withheld from the role; the sealed manifest is kept
+            bundle = restrict_bundle(bundle)
         body, media_type = render(bundle, format)
         suffix = "ndjson" if format == "ndjson" else "json"
         name = f"{run_id}-{'reviewer' if view == 'reviewer' else 'evidence'}.{suffix}"
@@ -90,7 +81,7 @@ def register_review_routes(app, database, evidence, auth):
                 "X-Manifest-Hash": bundle["manifest_hash"],
                 "X-Export-Type": REVIEWER_EXPORT_TYPE
                 if view == "reviewer"
-                else bundle["manifest"]["export_type"],
+                else bundle.get("role_view", {}).get("export_type") or bundle["manifest"]["export_type"],
                 "Cache-Control": "no-store",
             },
         )

@@ -428,6 +428,10 @@ test("the head-to-head reading follows the Holm-adjusted p-value and sizes the e
   assert.deepEqual(pairReading({...pair, p_value: 0.01, p_adjusted: 0.03}), {text: "has more assurance passes", cls: "bk-ok", provider: "a"});
   assert.equal(pairReading({...pair, p_value: 0.01, p_adjusted: 0.2}).text, "No significant difference");  // significant raw, not after Holm
   assert.equal(pairReading({a: "a", b: "b", a_only: 1, b_only: 6, p_value: 0.04, better: "b"}).provider, "b");  // no adjusted p: the server's call
+  // Reports with cluster_supported: significance needs the clustered interval too (``better`` carries both).
+  assert.equal(pairReading({...pair, p_value: 0.01, p_adjusted: 0.03, cluster_supported: false, better: null}).text,
+    "Not significant once repeated scenarios are allowed for");
+  assert.equal(pairReading({...pair, p_value: 0.01, p_adjusted: 0.03, cluster_supported: true, better: "a"}).provider, "a");
   assert.equal(pairReading({...pair, p_adjusted: 0.01}, false).text, "Incomplete comparison");
   const [note] = powerNotes([pair], p => p.toUpperCase());
   assert.equal(note, "A vs B: 40 paired runs can reliably detect a pass-rate gap of about 22 points (80% power). Observed gap +13 points (+1 to +25). Confirming the observed gap needs about 90 paired runs; you have 40.");
