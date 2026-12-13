@@ -71,7 +71,7 @@ Package: `src/voice_harness/`.
 | Synthetic world | `bank.py`, `mcp_server.py`, `mcp_gateway.py`, `data/` | Accounts, transactions, limits, identity state, fault injection; stdio MCP server and correlated gateway |
 | Providers | `adapters/` (`openai_live`, `openai_realtime`, `nova_sonic`, `xai_voice`, `google_gemini_live`, `elevenlabs_voice` + `elevenlabs_agent`, `polyai_realtime`), `mock_provider.py`, `resample.py` | `LiveAdapter` protocol over canonical events; native provider payloads recorded by hash, size and omission reason only (not stored); debug logs mask audio and tool-call arguments |
 | Scenarios | `scenario_defs.py`, `scenario_catalogue.py`, `scenarios.py`, `live_scenario.py`, `caller_voice.py`, `model_simulator.py`, `simulator.py` | 3 mock built-ins and 40 live catalogue entries in five groups (happy path, identity, vulnerable customers, faults, payments; persona × locale × audio profile, plus faults); synthetic caller speech (macOS `say -v Daniel`, or opt-in `openai_tts` with voice `ash` and British-accent instructions: a British male caller); model-driven simulator branch |
-| Live runs | `live_providers.py`, `live_assessment.py`, `asr.py`, `target_prompts.py`, `manual_session.py`, `interactive_caller.py` | Availability checks, `run_live`, capability binding, independent-ASR assessment, target prompts and their profiles (`standardised-v2` default, `conversational-v1`, vendor-tuned `advanced-v1`, historical `legacy-v1`), human mic/text sessions, live-AI caller pilot |
+| Live runs | `caller_noise.py`, `noise_mix.py`, `live_providers.py`, `live_assessment.py`, `asr.py`, `target_prompts.py`, `manual_session.py`, `interactive_caller.py` | Availability checks, `run_live`, capability binding, independent-ASR assessment, target prompts and their profiles (`standardised-v2` default, `conversational-v1`, vendor-tuned `advanced-v1`, historical `legacy-v1`), human mic/text sessions, live-AI caller pilot |
 | Bake-off | `bakeoff.py`, `bakeoff_stats.py`, `bakeoff_metrics.py`, `bakeoff_disclosure.py`, `bakeoff_export.py`, `provider_balances.py` | API-scheduled runs of 2-6 providers with preflight and pause/resume (credit, quota and provider-failure pauses), gates, Wilson-interval scorecard, Holm-adjusted McNemar head-to-heads that must also clear a scenario-clustered bootstrap interval, first-audio latency, disclosed provider asymmetries, one-file HTML export |
 | Telephone pilot | `telephone_api.py`, `telephone_providers.py`, `telephone_setup.py`, `telephony_demo.py`, `delegate_dialogue.py` | Bounded delegate-agent phone pilot. Diagnostic only, not platform verification (see `DELEGATE_PHONE_RUNBOOK.md`) |
 | Judging | `judges/` (`rubric`, `facts`, `oracle`, `calibration`, `holdout`, `review`, `adjudicate`, `backends`, `independence`, …) | Rubric `banking.assurance.v1` (eight criteria), deterministic evaluators, AI judges, calibration, human review. Related deterministic checks: `instruction_leak.py`, `verify_claim.py`, `semantic_checks.py`, `tool_claims.py`, `spoken_ids.py`, `reply_retention.py`, `interruption.py`, `provider_failures.py`, `scenario_stop.py`, `audio_activity.py`; review: `review_api.py`, `call_review.py` |
@@ -175,6 +175,13 @@ Amelia, Gemini `Aoede` with `languageCode: en-GB`. OpenAI (`marin`) and xAI (`ar
 so their accent is not guaranteed and the report says so. Fixed callers are British male (macOS `Daniel`, or `openai_tts`
 `ash`), and the live-AI caller defaults to `cedar` with a British-English brief. The recorded voice is `output_voice` in each
 run binding (`live_providers.DEFAULT_VOICES`). See `PROVIDER_CONFIG_PARITY.md`.
+
+**Clip bank.** The `bank_<voice>` profiles play committed synthetic caller clips from `assets/caller/clips/` (`caller_bank.py`),
+hash-checked before a provider session and recorded in the run binding. The image includes them.
+
+**Background noise.** The `<scene>_<mild|loud>` line profiles mix a hash-pinned bed from `assets/caller/noise/` under the fixed
+caller (`caller_noise.py`): one level per call, identical turn audio for every provider, and the bed streamed between turns
+only to providers that detect the turn end themselves. The image includes the beds. See the engineering guide.
 
 ## 8. Deployment
 

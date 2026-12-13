@@ -54,7 +54,7 @@ The **Balances** page shows provider credit readings, setup gaps and dated manua
 
 Evidence persists in the voice-harness_evidence volume and PostgreSQL in voice-harness_postgres-data. The generated operator token is /data/operator-token (0600). `make token` copies it to the clipboard without printing it; the web pages explain this on first load.
 
-Live provider runs need a macOS host, so run `make serve-live` (loads `.env`, own data dir under `.local/host-data`, port 8766, separate from Compose) and fetch its token with `make token-host`. The Runs page shows what each provider still needs. The database secret is .local/postgres-password, excluded from source and container builds. The deterministic core needs no provider credentials; live runs need provider keys and a macOS host (see the engineering guide). `.env` supplies `OPENAI_API_KEY`, `xAI_API_KEY`, `ELEVENLABS_API_KEY` and `POLYAI_API_KEY`; Nova uses AWS credentials (`make nova-live-container`, `scripts/aws-session.sh`).
+Live provider runs with the default caller voice need a macOS host (the clip bank below does not), so run `make serve-live` (loads `.env`, own data dir under `.local/host-data`, port 8766, separate from Compose) and fetch its token with `make token-host`. The Runs page shows what each provider still needs. The database secret is .local/postgres-password, excluded from source and container builds. The deterministic core needs no provider credentials; live runs need provider keys (see the engineering guide). `.env` supplies `OPENAI_API_KEY`, `xAI_API_KEY`, `ELEVENLABS_API_KEY` and `POLYAI_API_KEY`; Nova uses AWS credentials (`make nova-live-container`, `scripts/aws-session.sh`).
 
 ```bash
 make benchmark
@@ -94,6 +94,34 @@ The [completed 600-cell advanced report](artifacts/full-advanced-bakeoff-2026-10
 **Prompt profiles.** `standardised-v3` is `standardised-v2` plus one policy line (call `get_policy_text`), added so GPT-Live passes pre-flight with the other providers. The 29/30 October report stays bound to `standardised-v2`. See [target prompts](docs/TARGET_PROMPTS.md).
 
 **Fair bake-off (28 October 2026).** The earlier comparison is the [fair-harness bake-off](artifacts/fair-bakeoff-2026-10-28/index.html): 720 scored cells, with the bias remediation from the [provider bias review](docs/PROVIDER_BIAS_REVIEW_2026-10-27.md) applied. Read the [run notes](artifacts/fair-bakeoff-2026-10-28/run-notes.md) and the [re-scored report](artifacts/fair-bakeoff-2026-10-28/rescored-2026-10-28/README.md) for conclusions and limits. Reports describe verified support, interval scorecards and paired comparisons; they are not certification.
+
+**Background noise.** A run or bake-off can put a real recording behind the scripted caller: `line_profile`
+`driving`, `shopping_centre`, `music` or `children`, each `_mild` (15 dB) or `_loud` (5 dB). Providers that detect the end of a
+turn themselves hear it continuously; the others only during caller turns, so choose the turn-detection mode first. A generated
+(OpenAI or ElevenLabs) caller voice also needs `VOICE_HARNESS_CALLER_TTS_CACHE`, so every provider hears the same take
+([engineering guide](docs/ENGINEERING.md#background-noise-profiles)). Recordings are CC0 or CC BY 3.0:
+[attribution](assets/caller/noise/ATTRIBUTION.md). No noise results have been published.
+
+**Accented callers.** `voice_profile` `bank_romanian`, `bank_french`, `bank_french_2`, `bank_eastern_european` or eight UK voices
+(`bank_scottish_1` to `bank_london_2`) plays committed clips, so it needs no voice key or macOS and works on Linux
+([engineering guide](docs/ENGINEERING.md#caller-clip-bank); `compose.live.yaml` for live runs in the container). The clips are
+synthetic speech (Qwen3-TTS, cloned from speakers in public corpora, no watermark); see
+[source data and licences](#source-data-and-licences). No results with these voices have been published.
+
+## Source data and licences
+
+The code is Apache-2.0. The committed audio comes from third-party data and keeps its own licences; keep these notices with any
+copy. Per-file detail: [caller clips](assets/caller/clips/ATTRIBUTION.md), [noise beds](assets/caller/noise/ATTRIBUTION.md), [NOTICE](NOTICE).
+
+| Audio | Source | Licence |
+|---|---|---|
+| Caller clips, voices `romanian`, `french`, `french_2`, `eastern_european`, `london_2` | [EdAcc, The Edinburgh International Accents of English Corpus](https://doi.org/10.7488/ds/7914), University of Edinburgh (Sanabria, Bogoychev, Markl, Carmantini, Klejch, Bell) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the clips are shared under the same licence |
+| Caller clips, voices `scottish_1`, `scottish_2`, `irish_1`, `irish_2`, `yorkshire_1`, `yorkshire_2`, `london_1` | [CSTR VCTK Corpus 0.92](https://doi.org/10.7488/ds/2645), University of Edinburgh (Yamagishi, Veaux, MacDonald) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Background noise beds | [Freesound](https://freesound.org) recordings, as distributed in FSD50K; authors and files listed in the attribution file | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) and [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+The caller clips are synthetic speech generated with [Qwen3-TTS 1.7B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+(Apache-2.0) by cloning the voices of dataset participants. Those people never said these words and do not endorse this use,
+and no audio watermark is applied. To raise a licence or voice query, open an issue on this repository.
 
 ## Development
 

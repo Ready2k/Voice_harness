@@ -543,6 +543,8 @@ def create_app(
             raise HTTPException(422, "UNKNOWN_SCENARIO")
         if is_live and not live_providers.availability(config.provider_config_id, caller=config.caller.model_dump())[0]:
             raise ValueError("PROVIDER_NOT_CONFIGURED")
+        if is_live:
+            live_providers.require_clips(config.caller.model_dump(), [config.scenario_id])
         run_ids = []
         with job_lock:
             with database.connection() as db:

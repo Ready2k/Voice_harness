@@ -66,7 +66,15 @@
             "scenario",
             "clean_studio",
             "street_noise_10db",
-            "telephone_narrowband"
+            "telephone_narrowband",
+            "driving_mild",
+            "driving_loud",
+            "shopping_centre_mild",
+            "shopping_centre_loud",
+            "music_mild",
+            "music_loud",
+            "children_mild",
+            "children_loud"
           ],
           "title": "Line Profile",
           "type": "string"
@@ -82,7 +90,19 @@
             "el_scottish_male",
             "el_irish_female",
             "el_yorkshire_male",
-            "el_indian_english_female"
+            "el_indian_english_female",
+            "bank_romanian",
+            "bank_french",
+            "bank_french_2",
+            "bank_eastern_european",
+            "bank_scottish_1",
+            "bank_scottish_2",
+            "bank_irish_1",
+            "bank_irish_2",
+            "bank_yorkshire_1",
+            "bank_yorkshire_2",
+            "bank_london_1",
+            "bank_london_2"
           ],
           "title": "Voice Profile",
           "type": "string"

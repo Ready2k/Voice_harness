@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Noise runs: why this run's output cannot be attributed or compared.",
+  "properties": {
+    "reason": {
+      "enum": [
+        "OUTPUT_BEGAN_BEFORE_SPEECH",
+        "UNPROMPTED_REPLY_UNFINISHED",
+        "UNPROMPTED_REPLY_UNASSESSED",
+        "BED_FEED_FAILED",
+        "LATE_OUTPUT_UNATTRIBUTABLE"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "turn": {
+      "minimum": 0,
+      "title": "Turn",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "reason",
+    "turn"
+  ],
+  "title": "NoiseNotComparable",
+  "type": "object"
+}

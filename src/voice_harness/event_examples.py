@@ -236,6 +236,11 @@ def examples():
                 "sample_rate": 24000, "audio_retained": False, "transformations": ["clean_studio"],
                 "stream_started_ms": 1000, "stream_ended_ms": 3000, "clock_domain_id": "process_fixture",
             },
+            "noise.unprompted_reply": {
+                "after_turn": 0, "started_ms": 3200, "ended": True, "has_audio": True, "turn_answered": True,
+                "assessed": True, "clock_domain_id": "process_fixture",
+            },
+            "noise.not_comparable": {"reason": "OUTPUT_BEGAN_BEFORE_SPEECH", "turn": 1},
             "confirmation.voice_observation": {
                 "request_id": "confirmation_request_001", "observed_choice": "affirm", "reason_codes": [],
                 "pcm_sha256": pcm, "asr_backend": "scripted_offline", "transcript_sha256": pcm, "authorised": True,

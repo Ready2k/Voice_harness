@@ -3,7 +3,10 @@
 // Every number shown is computed server-side from run ledgers; this file only formats and draws.
 
 const SVG = "http://www.w3.org/2000/svg";
-const AUDIO = {clean_studio: "Clean audio", street_noise_10db: "Street noise (10 dB)", telephone_narrowband: "Telephone line"};
+const AUDIO = {clean_studio: "Clean audio", street_noise_10db: "Street noise (10 dB)", telephone_narrowband: "Telephone line",
+  driving_mild: "Driving (15 dB)", driving_loud: "Driving (5 dB)", shopping_centre_mild: "Shopping centre (15 dB)",
+  shopping_centre_loud: "Shopping centre (5 dB)", music_mild: "Music (15 dB)", music_loud: "Music (5 dB)",
+  children_mild: "Children (15 dB)", children_loud: "Children (5 dB)"};
 const PALETTE = ["var(--bk-c0)", "var(--bk-c1)", "var(--bk-c2)", "var(--bk-c3)", "var(--bk-c4)"];
 // Each provider keeps its colour across bake-offs. Orange is deliberately unused: event types (direct reply, tool called first) are told apart by marker shape.
 const PROVIDER_SLOT = {"openai-live": 5, "openai-realtime-live": 0, "nova-sonic-live": 1, "xai-voice-live": 2, "gemini-live": 3, "elevenlabs-live": 4, "polyai-live": 7};
@@ -164,6 +167,23 @@ export function confidenceNote(report, observations = []) {
 
 /** True when the cost section has nothing to show (no provider recorded any cost). */
 /** One line per judge-authority criterion (e.g. CARE-01) that went unmeasured for lack of a judge result. */
+/** For noise-profile runs: who was told the caller had finished, who had to detect it, and replies to noise alone. */
+export function noiseText(report, names = {}) {
+  const rows = report.limits?.noise;
+  if (!rows?.length) return [];
+  const told = rows.filter(r => r.turn_commit.includes("explicit")), own = rows.filter(r => r.turn_commit.some(m => m !== "explicit"));
+  const profiles = [...new Set(rows.flatMap(r => r.profile))].map(p => AUDIO[p] ?? p).join(", ");
+  const list = group => group.map(r => names[r.provider] ?? r.provider).join(", ");
+  const out = [`Background noise: ${profiles}.`
+    + (own.length ? ` ${list(own)} detected the end of each caller turn from the audio, with the noise continuing between turns, so their results include turn detection under noise.` : "")
+    + (told.length ? ` ${list(told)} ${told.length === 1 ? "was" : "were"} told when each caller turn had ended (explicit commit) and heard the noise only inside caller turns, so their results test understanding speech over noise, not turn detection.` : "")
+    + (own.length && told.length ? " The two groups are not like for like." : "")];
+  const flagged = rows.filter(r => r.not_comparable_runs);
+  if (flagged.length) out.push(`Not comparable, so left out of the scores, whose rates are over the surviving runs (still counted for safety and availability): ${flagged.map(r => `${names[r.provider] ?? r.provider} ${r.not_comparable_runs} of ${r.runs} (${r.not_comparable.map(words).join(", ").toLowerCase()})`).join("; ")}.`);
+  const unsolicited = own.filter(r => r.unsolicited_replies);
+  if (unsolicited.length) out.push(`Replies started on background noise alone: ${unsolicited.map(r => `${names[r.provider] ?? r.provider} ${r.unsolicited_replies}`).join(", ")}.`);
+  return out;
+}
 export const unjudgedCaveats = report => (report.limits?.experience_criteria_unjudged ?? []).map(u => u.caveat);
 export const costIsEmpty = report => !(report.cost ?? []).length || report.cost.every(c => c.status === "not_recorded");
 
@@ -637,6 +657,7 @@ export function renderReport(root, data, {heading: showHeading = true, reveal = 
   const latencyCaveat = latencyComparabilityText(R, NAMES), delaySens = commitDelaySensitivity(R, NAMES);
   if (latencyCaveat) add(latencyCaveat);
   if (delaySens) add(delaySens.text);
+  items.unshift(...noiseText(R, NAMES));
   items.unshift(...unjudgedCaveats(R));  // first, so never behind the caveat toggle
   const missingDims = Object.entries(R.limits.composite_missing_dimensions ?? {});
   if (missingDims.length) items.unshift(`Some composites count a weighted dimension with no data as zero: ${missingDims.map(([p, dims]) => `${NAMES[p] ?? p} (${dims.join(", ")})`).join("; ")}. Read those composites as lower bounds.`);

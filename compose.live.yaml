@@ -1,0 +1,11 @@
+# Opt-in: live provider runs from the container, for a Linux host (no macOS `say`; pick a bank_* voice profile per run).
+#   docker compose -f compose.yaml -f compose.live.yaml --profile infra up --build -d api otel-collector
+# It hands every variable in .env (provider keys) to the api container. make up and make test do not use this file.
+# Gemini needs Google application default credentials, which this file does not mount.
+services:
+  api:
+    env_file: ["${HARNESS_ENV_FILE:-.env}"]
+    environment:
+      VOICE_HARNESS_LIVE_ASR: openai
+      VOICE_HARNESS_CALLER_TTS_CACHE: /data/caller-tts  # generated caller voices; the clip bank needs none
+      HARNESS_PRICING_TABLE: /app/artifacts/pricing/vendor-pricing-2026-12-13.json

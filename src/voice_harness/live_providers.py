@@ -13,6 +13,7 @@ import time
 from contextlib import suppress
 
 from .asr import LIVE_FLAG, asr_vendor, select_backend
+from .caller_noise import NOISE_PROFILES, NoiseBedError, load_bed
 from .contracts import TOOLS as TOOL_CONTRACTS
 from .events import PROCESS_CLOCK_DOMAIN
 from .live_assessment import IndependentAssessor
@@ -193,6 +194,15 @@ def requirements(provider_config_id, environ=None, *, manual=False, caller=None)
 
         if not SESSION_ENV.exists():
             missing.append("NO_AWS_SESSION")
+    if caller.get("line_profile") in NOISE_PROFILES:
+        from .caller_voice import TAKE_NOT_CACHED, run_environ, take_is_repeatable
+
+        if not manual and not take_is_repeatable(run_environ(environ, caller)):
+            missing.append(TAKE_NOT_CACHED)
+        try:
+            load_bed(NOISE_PROFILES[caller["line_profile"]][0])
+        except NoiseBedError as error:
+            missing.append(str(error))
     return missing
 
 
@@ -442,6 +452,26 @@ async def _open_timed(engine, run_id, adapter, config):
     return receipt
 
 
+def require_clips(caller, scenario_ids) -> dict:
+    """For a fixed caller on the clip bank: check every line of these scenarios and return what each run binding records,
+    by scenario. A gap raises ``ClipBankError`` as ``CODE:voice:scenario``. Empty for any other caller voice."""
+    from . import caller_bank
+    from .caller_voice import bank_voice, run_environ
+
+    caller = caller or {}
+    voice = None if caller.get("mode") == "live_ai" else bank_voice(run_environ(None, caller))
+    if voice is None:
+        return {}
+    found = {}
+    for scenario_id in scenario_ids:
+        lines = [turn["customer"] for turn in catalogue_entry(scenario_id)["definition"]["turns"]]
+        try:
+            found[scenario_id] = caller_bank.records(voice, lines)
+        except caller_bank.ClipBankError as error:
+            raise caller_bank.ClipBankError(f"{error}:{voice}:{scenario_id}") from None
+    return found
+
+
 async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, caller=None, evidence=None, prompt_profile="standardised-v2"):
     """Open the provider session, run the catalogue scenario and close the session; returns the runner summary."""
     from .adapters.openai_realtime import synth_caller_pcm
@@ -451,6 +481,21 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
     if caller["mode"] == "live_ai":
         return await _run_interactive(engine, run_id, provider_config_id, scenario_id, caller, evidence, seed, prompt_profile)
 
+    if caller["line_profile"] in NOISE_PROFILES:  # fail closed before a billable session opens
+        from .caller_voice import TAKE_NOT_CACHED, run_environ, take_is_repeatable
+
+        load_bed(NOISE_PROFILES[caller["line_profile"]][0])
+        if not take_is_repeatable(run_environ(None, caller)):
+            raise ValueError(TAKE_NOT_CACHED)
+    from .caller_voice import ENV as VOICE_ENV
+    from .caller_voice import CallerVoiceUnavailable, backend, bank_voice, run_environ
+
+    voice_env = run_environ(None, caller)
+    clips = require_clips(caller, [scenario_id]).get(scenario_id)  # every line is checked before a session opens
+    if voice_env.get(VOICE_ENV) == "bank" or bank_voice(voice_env):
+        name, reason = backend(voice_env)
+        if name is None:
+            raise CallerVoiceUnavailable(reason)
     adapter, config = _adapter(provider_config_id, prompt_profile)
     transport = configure_transport(provider_config_id, config, "fixed")
     config["session_id"] = engine.database.get(run_id)["session_id"]
@@ -463,12 +508,12 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
     metadata = session_metadata(provider_config_id, TESTED_MODELS[provider_config_id]["model_id"], receipt,
                                  connection_binding(adapter), prompt_profile=prompt_profile)
     from .caller_voice import describe as describe_caller_voice
-    from .caller_voice import run_environ
 
-    voice_env = run_environ(None, caller)
     metadata["harness_transport"] = transport
     metadata["caller_mode"] = "fixed"
     metadata["caller_voice"] = describe_caller_voice(voice_env)
+    if clips is not None:
+        metadata["caller_voice"]["clips"] = clips
     context_only = provider_config_id in CONTEXT_ONLY
     # Nova has no established non-interactive mid-session text input, so its confirmation is a USER turn that
     # triggers a reply; recorded so the report can disclose or exclude the asymmetry.

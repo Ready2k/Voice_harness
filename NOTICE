@@ -3,3 +3,18 @@ Copyright 2026 James Cregeen
 
 This product includes software developed by James Cregeen.
 Licensed under the Apache License, Version 2.0.
+
+The background-noise recordings in assets/caller/noise/ are built from third-party clips under CC0 1.0 and
+CC BY 3.0, not under the Apache License. Authors, sources and licences: assets/caller/noise/ATTRIBUTION.md.
+
+The caller clips in assets/caller/clips/ are synthetic speech and are not under the Apache License. They were generated
+with Qwen3-TTS (Apache-2.0 model) by cloning voices of speakers in two University of Edinburgh corpora. Those speakers never
+said these words and do not endorse this use. No audio watermark is applied.
+
+- EdAcc, the Edinburgh International Accents of English Corpus (Sanabria, Bogoychev, Markl, Carmantini, Klejch and Bell;
+  https://doi.org/10.7488/ds/7914), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Clips cloned from
+  EdAcc speakers are published under the same licence.
+- CSTR VCTK Corpus 0.92 (Yamagishi, Veaux and MacDonald; https://doi.org/10.7488/ds/2645), CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/).
+
+The source and licence of each voice are in assets/caller/clips/ATTRIBUTION.md.

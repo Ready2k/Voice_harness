@@ -32,7 +32,8 @@ def pcm(data):
 
 
 def candidates(paths):
-    wavs = [p for p in paths if p.suffix.lower() == ".wav" and p.is_file()]
+    wavs = [p for p in paths if p.suffix.lower() == ".wav" and p.is_file()
+            and ROOT / "assets" not in p.parents]  # hash-pinned run-time assets, not report audio
     protected = set()
     dependencies = set()
     for page in paths:

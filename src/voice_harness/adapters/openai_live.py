@@ -42,6 +42,10 @@ INPUT_JITTER_S = 0.1  # caller frames still arriving: wait for them rather than 
 TURN_BOUNDARY = f"harness_pcm_silence_{REPLY_SILENCE_MS}ms_backend_aware_diagnostic"
 
 
+class _Background(bytes):
+    """A queued frame of the harness's between-turns noise bed: audible, but not the caller speaking."""
+
+
 class OpenAILiveAdapter(OpenAIRealtimeAdapter):
     NATIVE_NAME = "openai_live"
     TOOL_CALL_ENDS_RESPONSE = False
@@ -140,7 +144,7 @@ class OpenAILiveAdapter(OpenAIRealtimeAdapter):
                     continue
                 frame = None
             pcm = frame or bytes(FRAME_BYTES)
-            if frame and audible(frame):
+            if frame and not isinstance(frame, _Background) and audible(frame):
                 self._caller_spoke()
             await self._send({"type": "session.input_audio.append", "audio": base64.b64encode(pcm).decode()})
             if frame is not None:
@@ -155,11 +159,13 @@ class OpenAILiveAdapter(OpenAIRealtimeAdapter):
             raise ValueError("INVALID_AUDIO")
         if metadata.get("sample_rate", SAMPLE_RATE) != SAMPLE_RATE:
             raise ValueError("INVALID_AUDIO_RATE")
-        if audible(data):
+        background = metadata.get("background", False)
+        if not background and audible(data):
             self._caller_spoke()
         self._last_input = time.monotonic()
         for offset in range(0, len(data), FRAME_BYTES):
-            await self._input.put(data[offset:offset + FRAME_BYTES])
+            frame = data[offset:offset + FRAME_BYTES]
+            await self._input.put(_Background(frame) if background else frame)
 
     async def request_turn(self):
         # Live owns endpointing; never send Realtime commit/response commands. Returns once the final queued caller

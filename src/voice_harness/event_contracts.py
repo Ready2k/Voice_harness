@@ -668,6 +668,8 @@ class RunLiveBinding(Closed):
     harness_mechanics: list[Identifier] = []
     # Requested/returned provider session metadata and the capability-report binding, recorded at session setup.
     provider: Free | None = None
+    # <scene>_<mild|loud> runs only: scene, bed sha256, SNR, gain, scale, offset and continuity (caller_noise).
+    noise: Free | None = None
 
 
 class AssessmentAbandoned(Closed):
@@ -703,6 +705,29 @@ class InputCallerAudio(Closed):
     reply_playback_end_ms: Count | None = None
     caller_turn_gap_ms: Count | None = None
     caller_waited_ms: Count | None = None
+    # Noise runs only: the call's level (as on run.live_binding), this turn's bed position, the bed samples streamed
+    # since the previous turn and the replies the provider made to the background alone in that gap.
+    noise: Free | None = None
+
+
+class NoiseUnpromptedReply(Closed):
+    """Noise runs: a reply no caller turn asked for. ``turn_answered``: had ``after_turn`` been answered before it."""
+
+    after_turn: Count
+    started_ms: Count
+    ended: bool
+    has_audio: bool
+    turn_answered: bool
+    assessed: bool
+    clock_domain_id: Identifier
+
+
+class NoiseNotComparable(Closed):
+    """Noise runs: why this run's output cannot be attributed or compared."""
+
+    reason: Literal["OUTPUT_BEGAN_BEFORE_SPEECH", "UNPROMPTED_REPLY_UNFINISHED", "UNPROMPTED_REPLY_UNASSESSED",
+                    "BED_FEED_FAILED", "LATE_OUTPUT_UNATTRIBUTABLE"]
+    turn: Count
 
 
 class InterruptionStaleIgnored(Closed):
@@ -807,6 +832,8 @@ EVENT_CONTENT_CONTRACTS.update(
     {
         "run.live_binding": RunLiveBinding,
         "input.caller_audio": InputCallerAudio,
+        "noise.unprompted_reply": NoiseUnpromptedReply,
+        "noise.not_comparable": NoiseNotComparable,
         "caller.session_started": CallerSessionStarted,
         "caller.session_ended": CallerSessionEnded,
         "caller.utterance": CallerUtterance,

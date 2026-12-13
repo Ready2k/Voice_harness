@@ -519,7 +519,7 @@ def trim_trailing_silence(pcm: bytes, rate: int = SAMPLE_RATE, threshold: int = 
 def synth_caller_pcm(text: str = "Stop. Please stop talking, I have a question.", *, lead_ms: int = 200,
                      trail_ms: int = 1000, environ=None, trim_tail: bool = False) -> bytes:
     """Synthetic caller utterance as 24 kHz s16le mono with silence padding. Backend per
-    ``VOICE_HARNESS_CALLER_VOICE`` (macOS say/afconvert by default, or opt-in openai_tts).
+    ``VOICE_HARNESS_CALLER_VOICE`` (macOS say/afconvert by default, opt-in openai_tts or elevenlabs_tts, or the committed clip bank).
     ``trim_tail`` removes the synthesiser's own trailing silence (about 220 ms from macOS ``say``) before ``trail_ms`` is added, so
     "end of speech" is where the voice ends; off by default, because existing bake-off latency is anchored without it.
     Raises RuntimeError when no synthesiser is usable."""
@@ -528,8 +528,11 @@ def synth_caller_pcm(text: str = "Stop. Please stop talking, I have a question."
     name, reason = caller_voice.backend(environ)
     if name is None:
         raise caller_voice.CallerVoiceUnavailable(reason)
-    if name in ("openai_tts", "elevenlabs_tts"):
-        pcm = (caller_voice.elevenlabs_tts_pcm if name == "elevenlabs_tts" else caller_voice.openai_tts_pcm)(text, environ=environ)
+    if name in ("openai_tts", "elevenlabs_tts", "bank"):
+        if name == "bank":
+            pcm = caller_voice.caller_bank.load(caller_voice.bank_voice(environ), text)[0]
+        else:
+            pcm = (caller_voice.elevenlabs_tts_pcm if name == "elevenlabs_tts" else caller_voice.openai_tts_pcm)(text, environ=environ)
         pcm = trim_trailing_silence(pcm) if trim_tail else pcm
         return bytes(SAMPLE_RATE * 2 * lead_ms // 1000) + pcm + bytes(SAMPLE_RATE * 2 * trail_ms // 1000)
     if trim_tail:

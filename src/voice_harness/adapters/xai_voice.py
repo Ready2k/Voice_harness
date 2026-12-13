@@ -217,7 +217,8 @@ class XaiVoiceAdapter:
             raise ValueError("INVALID_AUDIO")
         if metadata.get("sample_rate", SAMPLE_RATE) != SAMPLE_RATE:
             raise ValueError("INVALID_AUDIO_RATE")
-        if self._onset_at is None and self._response_id is not None and _loud(data):
+        if (self._onset_at is None and self._response_id is not None and not metadata.get("background")
+                and _loud(data)):
             self._onset_at = time.monotonic()
         await self._send({"type": "input_audio_buffer.append", "audio": base64.b64encode(data).decode()})
 

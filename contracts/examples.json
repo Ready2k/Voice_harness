@@ -1222,6 +1222,19 @@
     "stream_ended_ms": 3000,
     "clock_domain_id": "process_fixture"
   },
+  "noise.unprompted_reply": {
+    "after_turn": 0,
+    "started_ms": 3200,
+    "ended": true,
+    "has_audio": true,
+    "turn_answered": true,
+    "assessed": true,
+    "clock_domain_id": "process_fixture"
+  },
+  "noise.not_comparable": {
+    "reason": "OUTPUT_BEGAN_BEFORE_SPEECH",
+    "turn": 1
+  },
   "caller.session_started": {
     "mode": "live_ai",
     "provider": "openai",

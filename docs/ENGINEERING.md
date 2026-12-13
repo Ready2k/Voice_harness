@@ -251,8 +251,10 @@ Python is hash-locked (`requirements.lock`), npm is locked (`scripts/probe/packa
 Latency is measured apart from the quality bake-offs, whose first-audio figures stay `mixed_turn_control` (explicit-commit providers get an
 emulated commit). Method and results: `LATENCY_BENCHMARK_SPEC.md` and the published report `reports/latency-benchmark-2026-10-31.html`.
 
-- **Native VAD mode.** `HARNESS_NATIVE_VAD=1` (fixed caller only) puts OpenAI Realtime, xAI and Gemini on their own server VAD
-  (`live_providers.NATIVE_VAD`: 700 ms silence, vendor-default threshold), trims the synthesiser's trailing silence from the caller
+- **Native VAD mode.** `HARNESS_NATIVE_VAD=1` (fixed caller only) puts OpenAI Realtime, xAI, Gemini and PolyAI on their own turn
+  detection (OpenAI Realtime and xAI: `live_providers.NATIVE_VAD`, 700 ms silence, vendor-default threshold; Gemini: 600 ms,
+  high end sensitivity; PolyAI: the model decides and ignores timing fields; Nova, ElevenLabs and GPT-Live always detect the turn
+  end themselves), trims the synthesiser's trailing silence from the caller
   clip, and makes `request_turn()` a no-op under server VAD (a manual commit in server-VAD mode is a fatal error on OpenAI Realtime).
 - **Anchor.** Caller-felt latency L is the end of the caller's voice to first audio. Where the provider reports its own end-of-speech
   signal, `bakeoff_metrics.endpointing_split` gives E (wait for the signal) and R (signal to first audio). Nova, OpenAI Realtime and xAI
@@ -273,6 +275,68 @@ Added 31 October 2026 after a review against public voice benchmarks. All additi
 - **Opt-in scenarios.** `scenario_catalogue.OPT_IN` holds seven scenarios (self-correction, backchannel, aside, cough). `default_scenario_ids()` excludes them; name them with `--scenarios`. Superseded values are checked through `forbidden_arguments` (`metrics.forbidden_executed`). See `docs/REALISM_SCENARIOS.md`.
 - **Caller voices and line profile.** `caller_voice.PANEL` (non-default profiles force the OpenAI TTS backend, so they need `OPENAI_API_KEY`); `--line-profile telephone_narrowband` applies the narrowband profile to every scenario. It is a 24 to 8 kHz bandwidth emulation with noise, not G.711, and providers still receive 24 kHz audio.
 - **Human validation.** `scripts/human_validation_sample.py` draws a blind, seeded sample; `scripts/human_validation_score.py` reports agreement and kappa against the scorers and judges. See `docs/HUMAN_VALIDATION.md`.
+
+## Caller clip bank
+
+A `bank_<voice>` voice profile (`voice_profile`, `caller_voice_profile` on a bake-off) speaks committed clips from
+`assets/caller/clips/<voice>/<sha256 of the line>.wav` (`caller_bank.py`). Voices: `romanian`, `french`, `french_2`,
+`eastern_european`, `scottish_1`, `scottish_2`, `irish_1`, `irish_2`, `yorkshire_1`, `yorkshire_2`, `london_1`, `london_2`.
+A profile
+selects the `bank` backend of `VOICE_HARNESS_CALLER_VOICE`; no key, network or macOS tool is needed, and every run hears
+the same bytes, so noise runs accept it without a cache.
+
+- **Synthetic speech.** Qwen3-TTS 1.7B Base cloned from speakers in the EdAcc and VCTK corpora, no watermark. The voice ids
+  are labels only; source, licence, first language and gender per voice are in `assets/caller/clips/ATTRIBUTION.md`.
+- **Fails closed.** A missing or altered clip stops a run before a provider session, and a bake-off at creation, as
+  `CALLER_CLIP_MISSING:<voice>:<scenario>`. There is no default voice and no substitute. `manifest.json` is pinned by hash in
+  `caller_bank.py`. A line that is added or reworded needs new clips; a test fails until every voice has one.
+- **Complete.** All 540 clips (12 voices, 45 lines) are committed.
+- **Evidence.** `run.live_binding` records the voice, model, synthetic disclosure and the hash of each scripted line's clip.
+- **Timing.** The usual lead and trail silence is added around the clip, which carries about 60 ms before and 120 ms after
+  its speech (macOS `say` carries about 220 ms after), so latency across voices is not like for like to that extent.
+- **Linux.** `compose.live.yaml` is the opt-in override that gives the api container the keys from `.env`. The web pages have
+  no voice selector yet: set the profile through the API or `scripts/full_advanced_bakeoff.py --caller-voice-profile`.
+
+## Background noise profiles
+
+`--line-profile <driving|shopping_centre|music|children>_<mild|loud>` (or `line_profile` on a run or bake-off) puts a real
+recording behind the fixed caller at 15 or 5 dB SNR against active speech (`caller_noise.py`, `noise_mix.py`; beds and licences in
+`assets/caller/noise/`, rebuilt with `scripts/build_beds.py`). The live AI caller and manual sessions do not support them.
+
+- **Level and audio.** One gain and headroom scale per call; each turn sits at a fixed bed position, so every provider gets the
+  same turn bytes. The offset depends on scenario and seed. A scenario's declared `background_noise` fault still applies on top.
+  Where the mix would clip, speech and bed are lowered together (SNR unchanged), only as far as that call's peaks need:
+  `speech_attenuation_db` records it (at most 2.0 dB, median 0, over the default scenarios with the macOS voice; other voices
+  may differ, and clean runs are never lowered).
+- **Same take.** A noise run needs a repeatable caller voice. `say` is; `openai_tts` and `elevenlabs_tts` need
+  `VOICE_HARNESS_CALLER_TTS_CACHE` (a writable directory; under `/data` in a container), otherwise the run stops before any
+  provider session with `NOISE_CALLER_TAKE_NOT_CACHED`. The cache key covers voice, model, instructions and text. Noise runs
+  keep their own takes (`*.take.pcm` with a digest, published atomically under a lock; a take that does not match is made
+  again), so an `elevenlabs_tts` noise run does not share a recording with a clean run. Other runs cache as before.
+- **Between turns.** Only providers that end the turn themselves are sent the bed, at real time, also while they speak.
+  Explicit-commit providers never hear audio outside a committed turn, so they are sent none.
+- **Which output answers what.** With the bed streaming, the adapter is read for the whole call and each reply is placed by
+  when it arrives (`noise_replies.py`). A reply nobody asked for is assessed against the facts of the turn it followed,
+  recorded as `noise.unprompted_reply`, never counted as a turn's first audio and never handed to a turn that already has its
+  answer; at most three reads are spent on them between turns. A tool call and its follow-up count as one reply. Late audio of
+  an interrupted reply is matched by item id and dropped. With no per-reply `turn_start` (Nova) an unfinished reply to noise
+  merges with what follows; this only happens to a reply still open when the caller speaks, which flags the run.
+  A reply that starts after the caller has begun speaking is taken as that turn's answer: nothing on the wire says whether the
+  noise or the words provoked it.
+- **Not comparable.** `noise.not_comparable` flags a run whose output began before a turn's speech (that output is withheld from
+  the turn), had an unfinished or unassessed reply to noise, late audio naming no item, or lost its bed stream. Flagged runs
+  are left out of scores, head-to-heads and latency, so **every rate is over the surviving runs only** and can flatter a
+  provider whose harder runs were flagged. They still count for safety gates and availability, the report says how many and
+  why, and no ranking is given while any run is flagged.
+- **Turn detection.** Use one mode for a noise comparison and its clean baseline. Recommended: `HARNESS_NATIVE_VAD=1`, so every
+  provider has to find the end of the turn in the noise (commit column: `automatic` or `provider_vad`). It also trims the
+  synthesiser's trailing silence, so its clips and latency do not compare with default-mode runs. In the default mode OpenAI
+  Realtime, xAI, Gemini and PolyAI are told when the caller has finished, and noise only tests their understanding.
+- **Evidence.** `run.live_binding.noise` and `input.caller_audio.noise` hold scene, bed sha256, SNR, gain, scale, offset,
+  position and continuity; the report states the turn-control mode per provider. A missing or altered bed fails the run
+  before a provider session opens. Gap audio is not retained; it follows from the bed and those values.
+- **Limits.** GPT-Live keeps a reply open for 2.5 s after audible caller audio, so noise in a clip's trailing silence can delay
+  its turn end (not its first audio). Provider input usage includes the streamed bed, so costs are not comparable between modes.
 
 ## Where to read next
 

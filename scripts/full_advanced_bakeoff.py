@@ -40,7 +40,8 @@ def main():
                         help="prompt profile for every provider (default keeps the original advanced-v1 behaviour)")
     parser.add_argument("--providers", help="comma-separated provider_config_ids (default: every live provider)")
     parser.add_argument("--scenarios", help="comma-separated scenario ids, e.g. the opt-in realism scenarios (default: the standard catalogue)")
-    parser.add_argument("--line-profile", help="apply one audio line profile (e.g. telephone_narrowband) to every scenario (default: each scenario's own)")
+    parser.add_argument("--line-profile", help="apply one audio line profile to every scenario: clean_studio, street_noise_10db, telephone_narrowband or "
+                        "<driving|shopping_centre|music|children>_<mild|loud> (default: each scenario's own)")
     parser.add_argument("--caller-voice-profile", help="caller voice profile from the caller_voice panel (default: the standard voice)")
     args = parser.parse_args()
     load_environment()

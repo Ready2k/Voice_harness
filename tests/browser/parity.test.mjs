@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {disclosureRows} from "../../apps/web/bakeoff-report.mjs";
+import {disclosureRows, noiseText} from "../../apps/web/bakeoff-report.mjs";
 
 const row = (provider, extra = {}) => ({provider, model_id: "m", runs_recorded: 2, agent_llm: null, agent_llm_vendor: null,
   sampling_overrides: [], output_limits: [], stored_agent_temperature: null, sampling_conforms: true, voice: "v", asr: "INDEPENDENT_VENDOR_ASR",
@@ -25,4 +25,14 @@ test("configuration table marks unequal settings and names the ElevenLabs agent 
   assert.match(d.rows[1][2], /stored agent temperature 0.*outside policy/);
   assert.deepEqual(d.prompts[0], ["Amazon Nova Sonic", "Give a direct answer first."]);
   assert.deepEqual(d.limitations, ["x"]);
+});
+
+test("noise runs state who was told the turn had ended and who detected it; other reports say nothing", () => {
+  assert.deepEqual(noiseText({limits: {}}), []);
+  const noise = [{provider: "a", profile: ["driving_loud"], turn_commit: ["explicit"], unsolicited_replies: 0},
+    {provider: "b", profile: ["driving_loud"], turn_commit: ["provider_vad"], unsolicited_replies: 2}];
+  const [modes, unsolicited] = noiseText({limits: {noise}}, {a: "Alpha", b: "Beta"});
+  assert.match(modes, /Driving \(5 dB\)\. Beta detected the end of each caller turn/);
+  assert.match(modes, /Alpha was told .*heard the noise only inside caller turns.*not like for like/);
+  assert.equal(unsolicited, "Replies started on background noise alone: Beta 2.");
 });

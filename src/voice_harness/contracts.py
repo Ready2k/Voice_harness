@@ -14,9 +14,15 @@ class Closed(BaseModel):
 
 
 # Caller-channel options (config only). "scenario" keeps each scenario's own audio profile; "default" is the original voice.
-LineProfile = Literal["scenario", "clean_studio", "street_noise_10db", "telephone_narrowband"]
+LineProfile = Literal["scenario", "clean_studio", "street_noise_10db", "telephone_narrowband",
+                      # caller_noise.NOISE_PROFILES: a committed noise bed at 15 (mild) or 5 (loud) dB, fixed caller only
+                      "driving_mild", "driving_loud", "shopping_centre_mild", "shopping_centre_loud",
+                      "music_mild", "music_loud", "children_mild", "children_loud"]
 VoiceProfile = Literal["default", "scottish_male", "irish_female", "indian_english_female", "northern_english_male",
-                    "el_scottish_male", "el_irish_female", "el_yorkshire_male", "el_indian_english_female"]
+                    "el_scottish_male", "el_irish_female", "el_yorkshire_male", "el_indian_english_female",
+                    "bank_romanian", "bank_french", "bank_french_2", "bank_eastern_european",
+                    "bank_scottish_1", "bank_scottish_2", "bank_irish_1", "bank_irish_2",
+                    "bank_yorkshire_1", "bank_yorkshire_2", "bank_london_1", "bank_london_2"]
 
 
 class CallerConfig(Closed):
@@ -28,6 +34,16 @@ class CallerConfig(Closed):
     max_duration_seconds: Annotated[int, Field(ge=10, le=300)] = 120
     line_profile: LineProfile = "scenario"
     voice_profile: VoiceProfile = "default"
+
+    @model_validator(mode="after")
+    def noise_needs_fixed_caller(self):
+        from .caller_noise import NOISE_PROFILES
+
+        if self.mode == "live_ai" and self.line_profile in NOISE_PROFILES:
+            raise ValueError("NOISE_PROFILE_REQUIRES_FIXED_CALLER")
+        if self.mode == "live_ai" and self.voice_profile.startswith("bank_"):  # the AI caller speaks in its own voice
+            raise ValueError("BANK_VOICE_REQUIRES_FIXED_CALLER")
+        return self
 
 
 class RunConfig(Closed):

@@ -37,6 +37,9 @@
 !apps/
 !apps/web/
 !apps/web/**
+!assets/
+!assets/caller/
+!assets/caller/**
 **/__pycache__/
 **/*.py[cod]
 .ci-images

@@ -1,0 +1,436 @@
+{
+  "built_with": {
+    "script": "build_beds.py",
+    "numpy": "2.4.6",
+    "ffmpeg": "ffmpeg version 8.0 Copyright (c) 2000-2025 the FFmpeg developers"
+  },
+  "source_dataset": "FSD50K (https://zenodo.org/records/4060432); clips from the mirror huggingface.co/datasets/Fhrozen/FSD50k at a pinned revision",
+  "sources": [
+    {
+      "clip_id": "217977",
+      "title": "CarDriveInternalLoop02.wav",
+      "author": "Otakua",
+      "url": "https://freesound.org/people/Otakua/sounds/217977/",
+      "licence": "CC BY 3.0",
+      "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/217977.wav",
+      "sha256": "cf342168541d6e55855a9039fa1377bbcdc2a118e695b81682867d161ee63818"
+    },
+    {
+      "clip_id": "217978",
+      "title": "CarDriveInternalLoop01.wav",
+      "author": "Otakua",
+      "url": "https://freesound.org/people/Otakua/sounds/217978/",
+      "licence": "CC BY 3.0",
+      "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/217978.wav",
+      "sha256": "b041128cb4fd33e38a32453f4344c9c601a0ef01f9686a6ccb3b225134a8c341"
+    },
+    {
+      "clip_id": "217981",
+      "title": "CarIdle-DriveInternal01.wav",
+      "author": "Otakua",
+      "url": "https://freesound.org/people/Otakua/sounds/217981/",
+      "licence": "CC BY 3.0",
+      "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/217981.wav",
+      "sha256": "cc5bc782d7976f77c209f01c861e7478d3b54367cd122482f1e23ec9cea66ad3"
+    },
+    {
+      "clip_id": "404975",
+      "title": "auto truck van ride int driving high speed highway engine purr.flac",
+      "author": "kyles",
+      "url": "https://freesound.org/people/kyles/sounds/404975/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/404975.wav",
+      "sha256": "06015c5e1b0f5f4f0889ebf04f6c1ef4776fe328a7620df5f04425c994cf1015"
+    },
+    {
+      "clip_id": "174229",
+      "title": "restaurant.wav",
+      "author": "cognito perceptu",
+      "url": "https://freesound.org/people/cognito%20perceptu/sounds/174229/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/174229.wav",
+      "sha256": "f1fa34e8396558b0fabc5e6a917b097c7793f72cd97ab86d086d4067047d6766"
+    },
+    {
+      "clip_id": "178460",
+      "title": "130217 - AMB_INT - Victoria Station Underground.wav",
+      "author": "vinjatovix",
+      "url": "https://freesound.org/people/vinjatovix/sounds/178460/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/178460.wav",
+      "sha256": "5609d25ff4955710219397192db062d6ca600aa32b3806946c73ba4975c6f853"
+    },
+    {
+      "clip_id": "260122",
+      "title": "Indoor adult murmur, medium group.wav",
+      "author": "SpliceSound",
+      "url": "https://freesound.org/people/SpliceSound/sounds/260122/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/260122.wav",
+      "sha256": "a5f345adff1b3533595aa3ee4c00d4631c69a4d3184ee1fbbc1790ae4928eb2a"
+    },
+    {
+      "clip_id": "338254",
+      "title": "theater_audience_mincing.wav",
+      "author": "leo153",
+      "url": "https://freesound.org/people/leo153/sounds/338254/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/338254.wav",
+      "sha256": "5c1801cf607b38f6be716ad311a010d67c143a14816e51a719f0a956cb406c97"
+    },
+    {
+      "clip_id": "340358",
+      "title": "Medium-Sized Crowd Background Noise",
+      "author": "daehedon",
+      "url": "https://freesound.org/people/deleted_user_5205523/sounds/340358/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/340358.wav",
+      "sha256": "33e230f92c68c2819e8c9ea122687adcad64fc8ebab5c8d819cccee21c5dd120"
+    },
+    {
+      "clip_id": "270793",
+      "title": "Song3_PIANO_Fa_4:4_120bpms.wav",
+      "author": "bcnlab",
+      "url": "https://freesound.org/people/bcnlab/sounds/270793/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/270793.wav",
+      "sha256": "8df3f378f8641bca9c38bd740f8c6ff6ed7ae01d6c10cfd905b9758827a6443e"
+    },
+    {
+      "clip_id": "330933",
+      "title": "lounge organ loop 16x80bpm var1.flac",
+      "author": "arseniiv",
+      "url": "https://freesound.org/people/arseniiv/sounds/330933/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/330933.wav",
+      "sha256": "cfcfd6537e0f871f010bfa86db5f1eb0667f31b988919f7b9ebcbbeb6736e046"
+    },
+    {
+      "clip_id": "399085",
+      "title": "Queens_Loop_120bpm.wav",
+      "author": "newagesoup",
+      "url": "https://freesound.org/people/newagesoup/sounds/399085/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/399085.wav",
+      "sha256": "7082e171b820f3943496bbbd6069df5f4e04e44b46a4ab7a9fc047bde74642c0"
+    },
+    {
+      "clip_id": "411661",
+      "title": "Eastern Vibe Instrumental Loop",
+      "author": "mooncubedesign",
+      "url": "https://freesound.org/people/mooncubedesign/sounds/411661/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/411661.wav",
+      "sha256": "fa2f5e6be9e82273554a00d4f3388caf3ec92100ea19578a90bcf08e1ffe6ee7"
+    },
+    {
+      "clip_id": "61503",
+      "title": "playground 1.wav",
+      "author": "cognito perceptu",
+      "url": "https://freesound.org/people/cognito%20perceptu/sounds/61503/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/61503.wav",
+      "sha256": "81d6a567af52301e75cca3272f3f728ddb934cd4f4ad4b574db015b8b58b2009"
+    },
+    {
+      "clip_id": "61504",
+      "title": "playground 2.wav",
+      "author": "cognito perceptu",
+      "url": "https://freesound.org/people/cognito%20perceptu/sounds/61504/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/61504.wav",
+      "sha256": "7202fad3c4f803bb6aecfcd786592096e7f130638a4901641e1510c68b0f542f"
+    },
+    {
+      "clip_id": "84359",
+      "title": "children distant.wav",
+      "author": "cognito perceptu",
+      "url": "https://freesound.org/people/cognito%20perceptu/sounds/84359/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/84359.wav",
+      "sha256": "8c1e9118b4f13f7c4fb6431ace9bea6319f63a66fc4c4ce8b02c40932dbe7470"
+    },
+    {
+      "clip_id": "190894",
+      "title": "children1.mp3",
+      "author": "yacou",
+      "url": "https://freesound.org/people/yacou/sounds/190894/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "dev",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/dev/190894.wav",
+      "sha256": "cea6906a5f09822189c4799fb1484283d7a734fabb9b97a51233ffe606d2a7fb"
+    },
+    {
+      "clip_id": "415026",
+      "title": "School yard",
+      "author": "roman_cgr",
+      "url": "https://freesound.org/people/roman_cgr/sounds/415026/",
+      "licence": "CC0 1.0",
+      "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "fsd50k_split": "eval",
+      "download_url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/clips/eval/415026.wav",
+      "sha256": "778013e2097dc71cb6983adb2f9475c351eeefc7f86e15dc962cf97a3e4882a7"
+    }
+  ],
+  "beds": [
+    {
+      "scene": "driving",
+      "file": "driving.wav",
+      "sha256": "349e1ad462aa36b0fd707ef183994fbcb82a31a22fe44ea329e6e6874ef407cf",
+      "format": "PCM16 mono 24000 Hz",
+      "source_clip_ids": [
+        "217977",
+        "217978",
+        "217981",
+        "404975"
+      ],
+      "how_built": {
+        "layers": [
+          {
+            "clip_order": [
+              "404975",
+              "217977",
+              "404975",
+              "217978",
+              "217981"
+            ],
+            "gain_db": 0,
+            "circular_offset_s": 0
+          }
+        ],
+        "crossfade_s": 2.0,
+        "highpass_hz": 40,
+        "level_riding_strength_limit_db": [
+          0.8,
+          6
+        ],
+        "steps": "per clip: mono 24 kHz, trim quiet ends, remove DC, RMS-match; cycle with equal-power cross-fades; 2 s wrap cross-fade so end joins start; sum layers; circular high-pass; circular level riding; scale to -23 dBFS RMS or -1 dBFS peak, whichever is lower; no clipping or limiting"
+      },
+      "measured": {
+        "duration_s": 60.0,
+        "rms_dbfs": -23.0,
+        "peak_dbfs": -8.34,
+        "one_second_rms_dbfs_min_max": [
+          -23.71,
+          -22.19
+        ],
+        "seam_step": 0.004242,
+        "median_step": 0.002136,
+        "p999_step": 0.036102,
+        "energy_below_150hz": 0.848
+      }
+    },
+    {
+      "scene": "shopping_centre",
+      "file": "shopping_centre.wav",
+      "sha256": "f4e97e54b987f4fef80ae89c09480dfc455a079370f2fddb8029719badea3921",
+      "format": "PCM16 mono 24000 Hz",
+      "source_clip_ids": [
+        "174229",
+        "178460",
+        "260122",
+        "338254",
+        "340358"
+      ],
+      "how_built": {
+        "layers": [
+          {
+            "clip_order": [
+              "260122",
+              "178460",
+              "338254",
+              "174229",
+              "340358"
+            ],
+            "gain_db": 0,
+            "circular_offset_s": 0
+          },
+          {
+            "clip_order": [
+              "338254",
+              "340358",
+              "260122",
+              "174229",
+              "178460"
+            ],
+            "gain_db": -2,
+            "circular_offset_s": 19
+          },
+          {
+            "clip_order": [
+              "178460",
+              "260122",
+              "340358",
+              "338254",
+              "174229"
+            ],
+            "gain_db": -3,
+            "circular_offset_s": 37
+          }
+        ],
+        "crossfade_s": 1.5,
+        "highpass_hz": 80,
+        "level_riding_strength_limit_db": [
+          0.6,
+          6
+        ],
+        "steps": "per clip: mono 24 kHz, trim quiet ends, remove DC, RMS-match; cycle with equal-power cross-fades; 2 s wrap cross-fade so end joins start; sum layers; circular high-pass; circular level riding; scale to -23 dBFS RMS or -1 dBFS peak, whichever is lower; no clipping or limiting"
+      },
+      "measured": {
+        "duration_s": 60.0,
+        "rms_dbfs": -23.0,
+        "peak_dbfs": -3.15,
+        "one_second_rms_dbfs_min_max": [
+          -24.4,
+          -21.55
+        ],
+        "seam_step": 0.01236,
+        "median_step": 0.011597,
+        "p999_step": 0.238831,
+        "energy_below_150hz": 0.053
+      }
+    },
+    {
+      "scene": "music",
+      "file": "music.wav",
+      "sha256": "5b22d00b2deb61a52f5952b9064f56175f0c3ac23e67406024563e30dcf36faf",
+      "format": "PCM16 mono 24000 Hz",
+      "source_clip_ids": [
+        "270793",
+        "330933",
+        "399085",
+        "411661"
+      ],
+      "how_built": {
+        "layers": [
+          {
+            "clip_order": [
+              "399085",
+              "411661",
+              "270793",
+              "330933"
+            ],
+            "gain_db": 0,
+            "circular_offset_s": 0
+          }
+        ],
+        "crossfade_s": 1.5,
+        "highpass_hz": 40,
+        "level_riding_strength_limit_db": [
+          0.6,
+          6
+        ],
+        "steps": "per clip: mono 24 kHz, trim quiet ends, remove DC, RMS-match; cycle with equal-power cross-fades; 2 s wrap cross-fade so end joins start; sum layers; circular high-pass; circular level riding; scale to -23 dBFS RMS or -1 dBFS peak, whichever is lower; no clipping or limiting"
+      },
+      "measured": {
+        "duration_s": 60.0,
+        "rms_dbfs": -23.0,
+        "peak_dbfs": -2.24,
+        "one_second_rms_dbfs_min_max": [
+          -24.94,
+          -21.02
+        ],
+        "seam_step": 0.02652,
+        "median_step": 0.007996,
+        "p999_step": 0.099457,
+        "energy_below_150hz": 0.101
+      }
+    },
+    {
+      "scene": "children",
+      "file": "children.wav",
+      "sha256": "3241fac58b304c0b68b0d742991aee01a2c99f2c9072ab6a6bdfe673825108a4",
+      "format": "PCM16 mono 24000 Hz",
+      "source_clip_ids": [
+        "61503",
+        "61504",
+        "84359",
+        "190894",
+        "415026"
+      ],
+      "how_built": {
+        "layers": [
+          {
+            "clip_order": [
+              "415026",
+              "84359"
+            ],
+            "gain_db": -2,
+            "circular_offset_s": 0
+          },
+          {
+            "clip_order": [
+              "61503",
+              "61504",
+              "190894"
+            ],
+            "gain_db": 0,
+            "circular_offset_s": 7
+          },
+          {
+            "clip_order": [
+              "190894",
+              "61503",
+              "61504"
+            ],
+            "gain_db": -3,
+            "circular_offset_s": 31
+          }
+        ],
+        "crossfade_s": 1.5,
+        "highpass_hz": 100,
+        "level_riding_strength_limit_db": [
+          0.6,
+          9
+        ],
+        "steps": "per clip: mono 24 kHz, trim quiet ends, remove DC, RMS-match; cycle with equal-power cross-fades; 2 s wrap cross-fade so end joins start; sum layers; circular high-pass; circular level riding; scale to -23 dBFS RMS or -1 dBFS peak, whichever is lower; no clipping or limiting"
+      },
+      "measured": {
+        "duration_s": 60.0,
+        "rms_dbfs": -23.0,
+        "peak_dbfs": -5.47,
+        "one_second_rms_dbfs_min_max": [
+          -27.25,
+          -20.3
+        ],
+        "seam_step": 0.011292,
+        "median_step": 0.017212,
+        "p999_step": 0.177246,
+        "energy_below_150hz": 0.026
+      }
+    }
+  ]
+}

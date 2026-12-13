@@ -181,6 +181,19 @@
       ],
       "default": null,
       "title": "Caller Waited Ms"
+    },
+    "noise": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Noise"
     }
   },
   "required": [

@@ -20,6 +20,9 @@ RUN groupadd --gid 10001 harness && useradd --uid 10001 --gid harness --create-h
 COPY --chown=harness:harness src/ ./src/
 COPY --chown=harness:harness contracts/ ./contracts/
 COPY --chown=harness:harness apps/web/ ./apps/web/
+# Caller audio: noise beds for the <scene>_<mild|loud> line profiles and the clip bank for the bank_* voice profiles
+# (hash-checked at run time; licences in each folder's ATTRIBUTION.md).
+COPY --chown=harness:harness assets/caller/ ./assets/caller/
 COPY --chown=harness:harness artifacts/phase2/ ./artifacts/phase2/
 COPY --chown=harness:harness artifacts/pricing/ ./artifacts/pricing/
 COPY --chown=harness:harness artifacts/phase0/*-capability-report.json ./artifacts/phase0/

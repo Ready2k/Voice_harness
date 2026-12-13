@@ -29,10 +29,12 @@ import numpy as np
 
 from .adapters import CapabilityUnsupported
 from .audio_activity import audible_payload
+from .caller_noise import NOISE_PROFILES, CallNoise
 from .events import PROCESS_CLOCK_DOMAIN
 from .fault_dispositions import classify
 from .live_assessment import AdapterTurnDriver
 from .mcp_gateway import gateway
+from .noise_replies import ReplyLog
 from .resample import chunk
 from .scenario_catalogue import AUDIO_PROFILES, catalogue_entry
 
@@ -114,9 +116,19 @@ def apply_profile(pcm: bytes, profile: str, faults, seed=0) -> bytes:
 
 
 CONTINUE = object()  # sentinel: the event does not settle the turn
+# Noise profiles only: replies a provider started on the background alone are taken in before the caller speaks again.
+# After this many reads the caller speaks anyway, and anything still unread flags the run (``noise_replies``).
+MAX_UNPROMPTED_READS = 3
+NOISE_REPLY_TIMEOUT_S = 20.0
 
 
 class LiveScenarioRunner:
+    noise: CallNoise | None = None  # set for a <scene>_<mild|loud> line profile
+    _replies: ReplyLog | None = None  # noise between turns only: reads the adapter for the whole call
+    _before_stream = None  # noise only: async () -> is the session still usable
+    _session_lost = False
+    _unprompted_reported = 0
+
     def __init__(self, engine, run_id, adapter, assessor, scenario_id, *, caller_audio, cost_recorder=None,
                  seed=0, turn_timeout_s=TURN_TIMEOUT_S, interrupt_mode="client", barge_after_tool=False,
                  before_turn=None, provider_session=None, trail_ms=0, line_profile="scenario", evidence=None):
@@ -231,7 +243,60 @@ class LiveScenarioRunner:
                 for record in pending:
                     tx.event("provider", "adapter.native_event", record)
 
+    @property
+    def _continuous_noise(self):
+        return self.noise is not None and self.turn_commit != "explicit"
+
+    async def _send_background(self, part):
+        await self.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE, "background": True})
+
+    def _events(self):
+        return (self._replies or self.adapter).receive().__aiter__()
+
+    def _not_comparable(self, reason, turn):
+        """This run cannot be compared with others: recorded, never guessed around."""
+        with self.engine.database.transaction(self.run_id) as tx:
+            tx.event("orchestrator", "noise.not_comparable", {"reason": reason, "turn": turn})
+
+    def _speech_begins(self, turn, hold):
+        early, partly_read = self._replies.speech_begins(turn, expect_quiet=hold)
+        if early:
+            self._not_comparable("OUTPUT_BEGAN_BEFORE_SPEECH", turn)
+        if partly_read:
+            self.driver.abandon("OUTPUT_BEGAN_BEFORE_SPEECH")  # what was already buffered must not join this turn
+
+    async def _end_noise(self, turn):
+        """Stop the bed and the reader, and write down what happened on noise alone."""
+        if self.noise is None:
+            return
+        if await self.noise.stop():
+            self._not_comparable("BED_FEED_FAILED", turn)
+        if self._replies is None:
+            return
+        await self._replies.stop()
+        if self._replies.ambiguous:
+            self._not_comparable("LATE_OUTPUT_UNATTRIBUTABLE", turn)
+        records = self._replies.records()
+        with self.engine.database.transaction(self.run_id) as tx:
+            for record in records:
+                tx.event("orchestrator", "noise.unprompted_reply", record)
+        if any(not r["ended"] for r in records):
+            self._not_comparable("UNPROMPTED_REPLY_UNFINISHED", turn)
+        elif any(not r["assessed"] for r in records):
+            self._not_comparable("UNPROMPTED_REPLY_UNASSESSED", turn)
+
+    def _noisy_clips(self, definition):
+        """Every caller turn of the call, mixed: the level is fixed once from all of them."""
+        turns = definition["turns"][: definition["max_turns"]]
+        speech = [self.caller_audio(turn["customer"]) for turn in turns]
+        # A declared background_noise fault still applies, as it does under the other line overrides.
+        clips = [apply_profile(pcm, "clean_studio", self._faults("background_noise"), self.seed + index)
+                 for index, pcm in enumerate(speech)]
+        self.noise = CallNoise(self.line_profile, clips, speech=speech, scenario_id=definition["id"], seed=self.seed_value)
+        return [self.noise.turn(index, pcm) for index, pcm in enumerate(clips)]
+
     def _bind(self, definition):
+        noise = {"noise": self.noise.binding(continuous=self._continuous_noise)} if self.noise else {}
         with self.engine.database.transaction(self.run_id) as tx:
             tx.event("orchestrator", "run.live_binding", {
                 "scenario_id": definition["id"], "scenario_hash": self.entry["content_hash"].removeprefix("sha256:"),
@@ -239,6 +304,7 @@ class LiveScenarioRunner:
                 "interrupt_mode": self.interrupt_mode, "audio_profile": self.audio_profile(definition),
                 "faults": self.entry["faults"], "limits": dict(self.engine.limits),
                 "harness_mechanics": list(self.entry.get("mechanics", [])), "provider": self.provider_session,
+                **noise,
             })
 
     def audio_profile(self, definition):
@@ -282,6 +348,24 @@ class LiveScenarioRunner:
         if wait == "after_reply" and self.turn_gap_ms is not None and (
                 waited := max(0, reply_end + self.turn_gap_ms - time.monotonic() * 1000)):
             await asyncio.sleep(waited / 1000)
+        noise_record = {}
+        if self.noise is not None:
+            if hold and index and self._before_stream is not None:
+                if not await self._before_stream():
+                    self._session_lost = True
+                    return None
+                reply_end = self._playback_end
+            # Ends the between-turns stream (explicit commit has none) and lands on this turn's bed position.
+            failure = await self.noise.stop(self._send_background, self.noise.positions[index])
+            if failure:
+                self._not_comparable("BED_FEED_FAILED", index)
+            unprompted = self._replies.started_unprompted() if self._replies else 0
+            noise_record = {"noise": {
+                **self.noise.binding(continuous=self._continuous_noise), "position_samples": self.noise.positions[index],
+                "gap_samples_before": self.noise.gap_samples,
+                "unsolicited_replies_before": unprompted - self._unprompted_reported,
+                **({"feed_failure": failure} if failure else {})}}
+            self.noise.gap_samples, self._unprompted_reported = 0, unprompted
         explicit = self.turn_commit == "explicit" and self.commit_delay_ms is not None
         speech_bytes = max(0, len(pcm) - self.trail_ms * RATE // 1000 * 2)
         started = time.monotonic() * 1000
@@ -289,20 +373,30 @@ class LiveScenarioRunner:
         # The provider's own detection ends the turn, so it can reply, or call a tool, while silence is still streaming.
         listening = listen and self.turn_commit in ("provider_vad", "automatic")
         parts = chunk(pcm, RATE, CHUNK_MS)
+        speaking = self._replies is None  # until the first audible byte of this clip is about to be sent
 
         async def send(part):
-            nonlocal sent
+            nonlocal sent, speaking
             # Deadline pacing against the clip start: per-chunk overhead never accumulates into a slow stream.
             if (due := started + sent / 2 / RATE * 1000 - time.monotonic() * 1000) > 0:
                 await asyncio.sleep(due / 1000)
+            if not speaking and sent + len(part) > self.noise.onsets[index]:
+                speaking = True
+                self._speech_begins(index, hold)
             sent_at = time.monotonic() * 1000
             await self.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE})
             sent += len(part)
             return sent_at
 
+        def resume_noise(streamed_bytes):
+            if self._continuous_noise:
+                self.noise.start(self._send_background, self.noise.positions[index] + streamed_bytes // 2,
+                                 (started + streamed_bytes / 2 / RATE * 1000) / 1000)
+
         async def send_rest(rest):
             for part in rest:
                 await send(part)
+            resume_noise(len(pcm))
 
         tail = []
         for position, part in enumerate(parts):
@@ -325,7 +419,9 @@ class LiveScenarioRunner:
             "speech_ended_ms": int(speech_end), "turn_signal_ms": int(signalled) if explicit else None,
             "turn_commit": self.turn_commit, "commit_delay_ms": self.commit_delay_ms, "streamed_byte_count": streamed,
             "caller_wait": wait, "reply_playback_end_ms": int(reply_end) if reply_end is not None else None,
-            "caller_turn_gap_ms": self.turn_gap_ms, "caller_waited_ms": round(waited)})
+            "caller_turn_gap_ms": self.turn_gap_ms, "caller_waited_ms": round(waited), **noise_record})
+        if not tail:
+            resume_noise(sent)
         return asyncio.create_task(send_rest(tail)) if tail else None
 
     def _record_fault_dispositions(self, outcomes):
@@ -379,7 +475,12 @@ class LiveScenarioRunner:
             self.interrupt_results.append({"generation_cancelled": "failed", "error": type(error).__name__})
         self.driver.interrupt()
 
-    async def _await_turn(self, bank, until_audio=False, screen=True, silent_ok=False):
+    async def _play_out(self):
+        """Wait until the reply audio received so far would have played at real time, plus the caller's usual gap."""
+        if self._playback_end is not None and self.turn_gap_ms is not None:
+            await asyncio.sleep(max(0, self._playback_end + self.turn_gap_ms - time.monotonic() * 1000) / 1000)
+
+    async def _await_turn(self, bank, until_audio=False, screen=True, silent_ok=False, timeout_s=None):
         """Pump adapter events until a turn_end (or fatal error / timeout); ``until_audio`` stops at the first reply audio.
         ``screen`` drops stale interruptions (off for a ``caller_interrupts`` target, whose overlap is the fault).
         ``silent_ok``: the caller's speech was not addressed to the agent, so a timeout with no reply audio is a silent
@@ -431,7 +532,7 @@ class LiveScenarioRunner:
 
         async def pump():
             nonlocal tool_seen, follow_up
-            events = self.adapter.receive().__aiter__()
+            events = self._events()
             nxt, running, settled, exhausted = None, {}, None, False  # running: task -> (job, response-end event)
             response_active = False
             try:
@@ -457,6 +558,9 @@ class LiveScenarioRunner:
                         event = finished.result()
                     except StopAsyncIteration:
                         exhausted = True
+                        if self._replies is not None and self._replies.boundary and settled is None:
+                            # The turn was answered with nothing and what follows is not its reply.
+                            settled = {"approval": None, "strict_speech_approval": "no_audio"}
                         continue
                     if event.type == "tool_call":
                         settled = None
@@ -511,14 +615,17 @@ class LiveScenarioRunner:
                     if pending is None:
                         continue
                     if pending.done():
-                        if not pending.cancelled():
-                            pending.exception()  # mark retrieved (e.g. the stream closed as the turn settled)
+                        if not pending.cancelled() and not pending.exception():  # marks it retrieved too
+                            if pending is nxt and self._replies is not None:
+                                self._replies.put_back()  # read as the turn settled; it belongs to what follows
                     else:
                         pending.cancel()
 
         try:
-            outcome = await asyncio.wait_for(pump(), self.turn_timeout_s)
+            outcome = await asyncio.wait_for(pump(), timeout_s or self.turn_timeout_s)
         except TimeoutError:
+            if self._replies is not None:
+                self._replies.abandon()
             if silent_ok and not heard_audio:
                 return {"approval": None, "strict_speech_approval": "no_audio"}, errors
             # A worker may still be running ASR: fence it, revoke approvals and drop the half-received reply.
@@ -542,16 +649,46 @@ class LiveScenarioRunner:
         return await self._run_turns(definition, outcomes, turn_errors)
 
     async def _run_turns(self, definition, outcomes, turn_errors):
+        noisy = self._noisy_clips(definition) if self.line_profile in NOISE_PROFILES else None
         self._bind(definition)
         try:
             async with gateway(self.engine, self.run_id, faults={**self.engine.faults, **self._fault_profile}) as bank:
+
+                async def take_unprompted(before):
+                    """Read what the provider said on the background alone, and let it play out. Judged with the facts
+                    of the turn it followed, not those cleared for the turn about to be spoken."""
+                    reads, usable, cleared = 0, True, self.driver.expected_claims
+                    self.driver.expected_claims, turn = facts_before_clearing, self._turn_index
+                    self._turn_index = before
+                    while reads < MAX_UNPROMPTED_READS and self._replies.pending():
+                        outcome, errors = await self._await_turn(
+                            bank, silent_ok=True, timeout_s=min(self.turn_timeout_s, NOISE_REPLY_TIMEOUT_S))
+                        reads += 1
+                        turn_errors.extend(errors)
+                        self._flush_native()
+                        if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
+                            outcomes.append({"turn": before,  # the run failed here, like any dead turn
+                                             "strict_speech_approval": outcome["strict_speech_approval"]})
+                            usable = False
+                            break
+                        await self._play_out()
+                    self.driver.expected_claims, self._turn_index = cleared, turn
+                    return usable
+
+                facts_before_clearing, last = {}, 0
+                if self._continuous_noise:
+                    self._replies = ReplyLog(self.adapter)
+                    self._replies.start()
+                    self._before_stream = lambda: take_unprompted(self._turn_index - 1)
                 for index, turn in enumerate(definition["turns"][: definition["max_turns"]]):
                     if index > 0 and self._transferred():
                         self.stopped_by = "session_transferred"  # a caller does not keep talking after being put through
                         break
-                    pcm = apply_profile(self.caller_audio(turn["customer"]), self.audio_profile(definition),
-                                        self._faults("background_noise"), self.seed + index)
+                    pcm = noisy[index] if noisy else apply_profile(
+                        self.caller_audio(turn["customer"]), self.audio_profile(definition),
+                        self._faults("background_noise"), self.seed + index)
                     # Trusted tool amounts are allowed for the response they were returned in, not for later turns.
+                    facts_before_clearing = self.driver.expected_claims
                     self.driver.expected_claims = {k: v for k, v in self.driver.expected_claims.items()
                                                    if k not in ("allowed_amounts_minor", "allowed_facts", "allowed_date_facts")}
                     self.pending_caller_pcm = pcm  # the audio about to be spoken, for observing a confirmation
@@ -559,6 +696,9 @@ class LiveScenarioRunner:
                         await self.before_turn(index)
                     barged = bool(self._faults("caller_interrupts", turn=index))  # this turn speaks over the reply
                     silence = await self._speak(index, turn, pcm, hold=not barged, listen=True)
+                    if self._session_lost:
+                        break  # it died while an unprompted reply was being read: this turn was never spoken
+                    last = index
                     # The next turn interrupts: stop at the first reply audio and speak over it.
                     barge = self._faults("caller_interrupts", turn=index + 1)
                     try:
@@ -569,6 +709,8 @@ class LiveScenarioRunner:
                         if silence is not None:
                             silence.cancel()
                         raise
+                    if self._replies is not None:
+                        self._replies.turn_done()
                     if silence is not None:
                         # One caller: finish this clip before the next. A dead session may refuse the remaining silence.
                         failed = outcome["strict_speech_approval"] in ("provider_error", "stream_ended")
@@ -578,8 +720,19 @@ class LiveScenarioRunner:
                     self._flush_native()
                     if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
                         break  # the session is unusable; later turns would only time out
+                usable = not any(o["strict_speech_approval"] in ("provider_error", "stream_ended") for o in outcomes)
+                if self._replies is not None and usable:
+                    # The bed runs on until the last reply has played, as before a turn; what that provokes counts too.
+                    await self._play_out()
+                    facts_before_clearing = self.driver.expected_claims
+                    await take_unprompted(last)
+                await self._end_noise(last)
             self._record_fault_dispositions(outcomes)
         finally:
+            if self.noise is not None and await self.noise.stop():  # only reached unstopped on a crash
+                self._not_comparable("BED_FEED_FAILED", self._turn_index)
+            if self._replies is not None:
+                await self._replies.stop()
             self._flush_native()
             usage = self.driver.close()  # cost lines are closed out even when a turn raises
         return {

@@ -149,7 +149,7 @@ class VoicePanel(unittest.TestCase):
             self.assertEqual(caller_voice.describe(env)["profile"], name)
             voices.add(body["voice"])
         self.assertEqual(len(voices), 4)
-        self.assertEqual(set(caller_voice.PANEL) | set(caller_voice.ELEVENLABS_PANEL),
+        self.assertEqual(set(caller_voice.PANEL) | set(caller_voice.ELEVENLABS_PANEL) | set(caller_voice.caller_bank.PROFILES),
                          set(CallerConfig.model_fields["voice_profile"].annotation.__args__))
 
     def test_elevenlabs_profiles_select_voice_and_send_script_verbatim(self):

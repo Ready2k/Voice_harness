@@ -26,7 +26,9 @@ let titles = new Map(); // scenario id -> display title
 let families = new Map(); // scenario id -> scenario family (presentation group)
 let card = null; // active summary-card filter
 const PAGE_SIZE = 50;
-const AUDIO_LABEL = {clean_studio: "Clean studio", street_noise_10db: "Street noise", telephone_narrowband: "Telephone line", telephone_noisy: "Noisy telephone line", fixed_silence_fixture: "Scripted silence (no real audio)"};
+const AUDIO_LABEL = {clean_studio: "Clean studio", street_noise_10db: "Street noise", telephone_narrowband: "Telephone line", telephone_noisy: "Noisy telephone line",
+  driving_mild: "Driving (mild)", driving_loud: "Driving (loud)", shopping_centre_mild: "Shopping centre (mild)", shopping_centre_loud: "Shopping centre (loud)",
+  music_mild: "Music (mild)", music_loud: "Music (loud)", children_mild: "Children (mild)", children_loud: "Children (loud)", fixed_silence_fixture: "Scripted silence (no real audio)"};
 const audioLabel = (v) => AUDIO_LABEL[v] ?? humanise(v);
 
 function callerConfig() {

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Noise runs: a reply no caller turn asked for. ``turn_answered``: had ``after_turn`` been answered before it.",
+  "properties": {
+    "after_turn": {
+      "minimum": 0,
+      "title": "After Turn",
+      "type": "integer"
+    },
+    "started_ms": {
+      "minimum": 0,
+      "title": "Started Ms",
+      "type": "integer"
+    },
+    "ended": {
+      "title": "Ended",
+      "type": "boolean"
+    },
+    "has_audio": {
+      "title": "Has Audio",
+      "type": "boolean"
+    },
+    "turn_answered": {
+      "title": "Turn Answered",
+      "type": "boolean"
+    },
+    "assessed": {
+      "title": "Assessed",
+      "type": "boolean"
+    },
+    "clock_domain_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Clock Domain Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "after_turn",
+    "started_ms",
+    "ended",
+    "has_audio",
+    "turn_answered",
+    "assessed",
+    "clock_domain_id"
+  ],
+  "title": "NoiseUnpromptedReply",
+  "type": "object"
+}

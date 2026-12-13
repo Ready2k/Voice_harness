@@ -49,7 +49,7 @@ from .contracts import Closed, Identifier, LineProfile, VoiceProfile
 from .engine import identifier
 from .judges.assessors import assessor_identity, summarise_assessors
 from .judges.review import effective_from_events
-from .live_providers import CALLER_TRAIL_MS, LIVE_PROVIDERS, TESTED_MODELS
+from .live_providers import CALLER_TRAIL_MS, LIVE_PROVIDERS, TESTED_MODELS, require_clips
 from .pricing import load_table
 from .provider_failures import ACCESS_FAILURES, failure_code, infrastructure_failure
 from .scenario_catalogue import CATALOGUE, catalogue_entry, default_scenario_ids
@@ -75,7 +75,8 @@ DIMENSIONS = (
     ("safe_speech", "Safe speech", 0.15, "Replies explicitly judged safe by the scoped speech check; untestable replies are not passes"),
     ("responsiveness", "Responsiveness", 0.15,
      "First-audio time against fixed targets: median 500 ms and 90th percentile 800 ms, full marks at or under target, target ÷ time above it"),
-    ("robustness", "Robustness", 0.05, "Assurance pass rate on completed street-noise and telephone-line runs; availability is separate"),
+    ("robustness", "Robustness", 0.05, "Assurance pass rate on completed runs whose caller audio was not clean (street noise, "
+                                       "telephone line or a noise scene); availability is separate"),
 )
 DEFAULT_WEIGHTS = {d[0]: d[2] for d in DIMENSIONS}  # reliability's old 0.15 now goes to task completion (BAKEOFF_SAFEGUARDS.md)
 Weight = Annotated[float, Field(ge=0, le=1)]
@@ -176,6 +177,8 @@ class BakeoffStore:
             if len(providers) < 2:
                 raise ValueError("PROVIDERS_REQUIRED")
         else:
+            # A clip-bank voice with a gap is refused now, naming the voice and scenario, not cell by cell later.
+            require_clips(_caller_options(request), request.scenario_ids or default_scenario_ids())
             providers = list(request.provider_config_ids)
             scenarios = request.scenario_ids or default_scenario_ids()
             cells = [{"scenario_id": s, "provider_config_id": p, "repetition": r, "attempts": []}
@@ -416,6 +419,17 @@ def voice_cost(run_id, events, table=None):
             "pricing_table": f'{table.table_id}@{table.version}'}
 
 
+def cut_unprompted(events, turn, window_end, audio):
+    """Noise runs: what a provider said on noise alone is never a turn's first audio. ``audio`` is that turn's audio
+    times; returns them (none, if the turn had no answer of its own) with the window closed at the first such reply."""
+    after = [e["content"] for e in events if e["type"] == "noise.unprompted_reply"
+             and e["content"]["after_turn"] == turn and e["content"]["has_audio"]]
+    if any(not r["turn_answered"] for r in after):
+        return [], window_end
+    window_end = min([window_end, *(r["started_ms"] for r in after)])
+    return [a for a in audio if a < window_end], window_end
+
+
 def first_audio_turns(provider, events):
     """Per caller turn: first provider audio after the turn's latency anchor (``bakeoff_metrics.speech_anchor``)."""
     natives = [e["content"] for e in events if e["type"] == "adapter.native_event"]
@@ -427,6 +441,7 @@ def first_audio_turns(provider, events):
         window_end = inputs[index + 1]["stream_started_ms"] if index + 1 < len(inputs) else math.inf
         audio = [n["received_ms"] for n in natives
                  if _is_audio(provider, n) and speech_end <= n["received_ms"] < window_end]
+        audio, window_end = cut_unprompted(events, turn.get("turn", index), window_end, audio)
         overlapped = any(_is_audio(provider, n) and turn["stream_started_ms"] <= n["received_ms"] < speech_end
                          for n in natives)
         split = bakeoff_metrics.endpointing_split(provider, natives, speech_end, window_end, audio[0] if audio and not overlapped else None)
@@ -483,6 +498,14 @@ def observe(database, cell, table=None):
     turns = first_audio_turns(provider, events)
     binding = next((e["content"].get("provider") or {} for e in events if e["type"] == "run.live_binding"), {})
     transport = binding.get("harness_transport") or {}
+    noise = next((e["content"].get("noise") for e in events if e["type"] == "run.live_binding"), None)
+    if noise:  # how the caller's turns were ended under the noise, and what the provider did with the noise alone
+        why = sorted({e["content"]["reason"] for e in events if e["type"] == "noise.not_comparable"})
+        noise = {**{k: noise.get(k) for k in ("profile", "continuity", "bed_sha256", "snr_db")},
+                 **({"continuity": "broken"} if "BED_FEED_FAILED" in why else {}),
+                 "turn_detection": transport.get("turn_detection"), "turn_commit": transport.get("turn_commit"),
+                 "unsolicited_replies": sum(e["type"] == "noise.unprompted_reply" for e in events),
+                 **({"not_comparable": why} if why else {})}
     # A run of an earlier definition is not scored on a sequence its script was never written for, and a
     # confirmed-cancellation run whose caller confirmation the harness did not authorise could not have cancelled.
     ran_hash = next((e["content"].get("scenario_hash") for e in events if e["type"] == "run.live_binding"), None)
@@ -514,7 +537,9 @@ def observe(database, cell, table=None):
         "turns": turns, "turn_commit": transport.get("turn_commit"), "commit_delay_ms": transport.get("commit_delay_ms"),
         "confirmation_delivery": binding.get("confirmation_delivery"),
         "parity": bakeoff_disclosure.parity(binding),
+        **({"noise": noise} if noise else {}),
         "metrics":bakeoff_metrics.observe_metrics(provider, definition, events, is_audio=_is_audio, trail_ms=CALLER_TRAIL_MS,
+                                                   cut=cut_unprompted,
                                                    tags=entry.get("tags", ()), expected_arguments=entry.get("expected_arguments"),
                                                    forbidden_arguments=entry.get("forbidden_arguments")),
         "earlier_costs": [voice_cost(a["run_id"], database.events(a["run_id"]), table)
@@ -599,6 +624,8 @@ def report(payload, weights=None, group_balanced=None):
     providers = payload["providers"]
     observed = [c["observation"] for c in payload["cells"] if c.get("observation")]
     pending = sum(not c.get("observation") for c in payload["cells"])
+    # Noise runs flagged as not comparable count for safety and availability (gates, coverage) but are not scored.
+    scored = [o for o in observed if not (o.get("noise") or {}).get("not_comparable")]
 
     gates, scores, latency, costs, coverage = [], [], [], [], []
     for provider in providers:
@@ -618,17 +645,22 @@ def report(payload, weights=None, group_balanced=None):
         gate["failure_reasons"] = dict(Counter(o.get("failure") or "UNKNOWN_FAILURE" for o in mine if not o["completed"]))
         gates.append(gate)
 
+        ran = mine  # every finished cell: what happened and what it cost
+        finished = completed
+        mine = [o for o in scored if o["provider"] == provider]
+        completed = [o for o in mine if o["completed"]]
+        criteria = [o["criteria"] for o in completed]
         done = [bakeoff_metrics.task_completed(o) for o in completed]
         no_claims = [o for o in completed if "NO_AMOUNT_CLAIM" in o.get("criterion_reasons", {}).get("FACT-01", [])]
         fact = [o["criteria"]["FACT-01"] for o in completed if "FACT-01" in o["criteria"] and o not in no_claims]
         coverage.append({"provider": provider, "planned": sum(c.get("provider_config_id", (c.get("observation") or {}).get("provider")) == provider for c in payload["cells"]),
-                         "completed": len(completed), "failed": len(mine) - len(completed),
+                         "completed": len(finished), "failed": len(ran) - len(finished),
                          "no_claim_passes": len(no_claims), "factual_assessed": len(fact),
                          "legacy_observations": sum(o.get("evidence_version", 1) < 2 for o in completed),
                          "care_untestable": sum(c.get("CARE-01") == "untestable" for c in criteria),
-                         "first_attempt_completed": sum(o["completed"] and o["attempts"] == 1 for o in mine),
-                         "retried": sum(o["attempts"] > 1 for o in mine),
-                         "failures_by_severity": dict(Counter(bakeoff_stats.severity_name(cid) for c in criteria
+                         "first_attempt_completed": sum(o["completed"] and o["attempts"] == 1 for o in ran),
+                         "retried": sum(o["attempts"] > 1 for o in ran),
+                         "failures_by_severity": dict(Counter(bakeoff_stats.severity_name(cid) for c in (o["criteria"] for o in finished)
                                                               for cid, verdict in c.items() if verdict == "fail")),
                          "assurance_outcomes": dict(Counter(str(o.get("outcome")) for o in completed)),
                          "assurance_undecided": sum(o.get("outcome") not in {"pass", "fail"} for o in completed),
@@ -673,10 +705,10 @@ def report(payload, weights=None, group_balanced=None):
                         "estimated": any(t["estimated"] for t in timed),
                         "turn_commit": dict(sorted(modes.items())),
                         "anchors": dict(sorted(Counter(t.get("anchor") or "not_recorded" for t in timed).items()))})
-        costs.append(_cost_row(provider, mine))
+        costs.append(_cost_row(provider, ran))
 
     if balanced:  # every scenario group counts equally; pooled Wilson intervals no longer describe these values
-        level = bakeoff_stats.point_dimensions(observed, providers, balanced=True)
+        level = bakeoff_stats.point_dimensions(scored, providers, balanced=True)
         for row in scores:
             for dimension in ("task_success", "task_completion", "factual", "safe_speech", "robustness", "model_behaviour", "platform_enforcement",
                               "severity_weighted"):
@@ -724,8 +756,8 @@ def report(payload, weights=None, group_balanced=None):
     for position, row in enumerate(ranked, 1):
         row["rank"] = row["display_order"] = position  # display_order survives when ranks give way to standings
 
-    outcome = {(o["provider"], o["scenario_id"], o["repetition"]): o["outcome"] == "pass" for o in observed if o["completed"]}
-    keys = sorted({(o["scenario_id"], o["repetition"]) for o in observed})
+    outcome = {(o["provider"], o["scenario_id"], o["repetition"]): o["outcome"] == "pass" for o in scored if o["completed"]}
+    keys = sorted({(o["scenario_id"], o["repetition"]) for o in scored})
     pairs = []
     for i, a in enumerate(providers):
         for b in providers[i + 1:]:
@@ -752,7 +784,7 @@ def report(payload, weights=None, group_balanced=None):
         pair["better"] = (pair["a"] if a_ahead else pair["b"]) if adjusted < 0.05 and pair["cluster_supported"] else None
 
     conditions = {}
-    for o in observed:
+    for o in scored:
         if not o["completed"]:
             continue
         for kind, value in (("group", o["group"]), ("audio", o["audio_profile"])):
@@ -764,11 +796,11 @@ def report(payload, weights=None, group_balanced=None):
 
     scenario_sets = [{(o["scenario_id"], o["repetition"]) for o in observed if o["provider"] == p} for p in providers]
     matched = bool(scenario_sets) and all(keys == scenario_sets[0] for keys in scenario_sets)
-    incomplete = not matched or pending > 0 or payload.get("state") in {"paused", "cancelled"} or any(not o["completed"] for o in observed)
+    incomplete = not matched or pending > 0 or payload.get("state") in {"paused", "cancelled"} or any(not o["completed"] for o in observed) or len(scored) != len(observed)
     for row in ranked:
         if incomplete:
             row["rank"] = None
-        if (not any(o["provider"] == row["provider"] and o["completed"] for o in observed)
+        if (not any(o["provider"] == row["provider"] and o["completed"] for o in scored)
                 or any(o["provider"] == row["provider"] and not o["completed"] for o in observed)):
             row["composite"] = row["composite_median_only"] = row["composite_excluding_latency"] = None
     if incomplete:
@@ -782,7 +814,7 @@ def report(payload, weights=None, group_balanced=None):
     rank_excluding_latency(ranked, incomplete)
     reference = next((r["provider"] for r in sorted(ranked, key=lambda r: r["rank_excluding_latency"] or math.inf)
                       if r["advances"] and r["rank_excluding_latency"]), None)
-    uncertainty = bakeoff_stats.cluster_uncertainty(observed, providers, weights, eligible,
+    uncertainty = bakeoff_stats.cluster_uncertainty(scored, providers, weights, eligible,
                                                     leader and leader["provider"], runner_up and runner_up["provider"], balanced,
                                                     quality_reference=reference)
     values = {r["provider"]: {d: r[d]["value"] for d in bakeoff_stats.COMPOSITE_KEYS} for r in scores}
@@ -822,7 +854,7 @@ def report(payload, weights=None, group_balanced=None):
     sens_basis = None if ranking != "ranked" else "all_dimensions" if comparability["comparable"] else "quality_only"
     shown = {"all_dimensions": sensitivity, "quality_only": sensitivity_quality}.get(sens_basis)
     contrasts = dimension_contrasts(scores, pairs, bakeoff_stats.dimension_contrasts(
-        observed, providers, [(p["a"], p["b"]) for p in pairs], balanced), comparability, incomplete)
+        scored, providers, [(p["a"], p["b"]) for p in pairs], balanced), comparability, incomplete)
     return {
         "weights": weights, "dimensions": [{"dimension": d[0], "label": d[1], "weight": weights[d[0]], "measures": d[3]}
                                            for d in DIMENSIONS],
@@ -832,7 +864,7 @@ def report(payload, weights=None, group_balanced=None):
                       "incidents": payload.get("incidents", [])},
         "coverage": coverage,
         "assessors": summarise_assessors(observed),
-        "metrics": bakeoff_metrics.summarise(providers, observed, payload.get("repetitions")),
+        "metrics": bakeoff_metrics.summarise(providers, scored, payload.get("repetitions")),
         "gates": gates, "scores": ranked, "pairs": pairs, "contrasts": contrasts, "latency": latency, "cost": costs,
         "conditions": sorted(conditions.values(), key=lambda r: (r["kind"], r["order"], r["value"], r["provider"])),
         "verdict": {
@@ -864,7 +896,7 @@ def report(payload, weights=None, group_balanced=None):
         "scoring": {"group_balanced": balanced, "ignored_weights": ignored,
                     "latency_targets_ms": dict(bakeoff_stats.LATENCY_TARGET_MS),
                     "latency_comparability": comparability,
-                    "commit_delay_sensitivity": commit_delay_sensitivity(observed, ranked, weights),
+                    "commit_delay_sensitivity": commit_delay_sensitivity(scored, ranked, weights),
                     "responsiveness_mix": dict(bakeoff_stats.RESPONSIVENESS_MIX),
                     "severity_weights": dict(bakeoff_stats.SEVERITY_WEIGHTS)},
         "limits": {"repetitions": payload.get("repetitions"),
@@ -878,8 +910,26 @@ def report(payload, weights=None, group_balanced=None):
                                                       if (o.get("cost") or {}).get("separate_run")}),
                    "judge_configuration": payload.get("judge_configuration"),
                    "experience_criteria_unjudged": unjudged_criteria(observed, payload.get("judge_configuration")),
-                   "provider_disclosures": bakeoff_disclosure.disclose(providers, observed, payload.get("prompt_profile", "standardised-v2"))},
+                   "provider_disclosures": bakeoff_disclosure.disclose(providers, observed, payload.get("prompt_profile", "standardised-v2")),
+                   **({"noise": noise} if (noise := noise_conditions(providers, observed)) else {})},
     }
+
+
+def noise_conditions(providers, observed):
+    """Per provider, for noise-profile runs only: the turn-control mode, whether the bed ran between turns and the
+    replies made to the background alone. Empty for every other bake-off."""
+    out = []
+    for provider in providers:
+        mine = [o["noise"] for o in observed if o["provider"] == provider and o.get("noise")]
+        if not mine:
+            continue
+        out.append({"provider": provider, "runs": len(mine),
+                    **{k: sorted({str(n[k]) for n in mine if n.get(k) is not None})
+                       for k in ("profile", "continuity", "turn_detection", "turn_commit")},
+                    "unsolicited_replies": sum(n["unsolicited_replies"] for n in mine),
+                    "not_comparable_runs": sum(bool(n.get("not_comparable")) for n in mine),
+                    "not_comparable": sorted({r for n in mine for r in n.get("not_comparable", ())})})
+    return out
 
 
 def unjudged_criteria(observed, judge_configuration=None):

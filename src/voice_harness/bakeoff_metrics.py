@@ -148,7 +148,8 @@ def speech_anchor(content, run_commit, trail_ms):
     return content["stream_ended_ms"] - trail_ms, "legacy_speech_end", commit, None
 
 
-def observe_metrics(provider, definition, events, *, is_audio, trail_ms, tags=(), expected_arguments=None, forbidden_arguments=None):
+def observe_metrics(provider, definition, events, *, is_audio, trail_ms, tags=(), expected_arguments=None, forbidden_arguments=None,
+                    cut=None):
     """The ``metrics`` block for one run. ``is_audio(provider, native)`` says which native events carry audio."""
     expected = list(definition.get("expected_tool_sequence") or [])
     turn_defs = definition.get("turns") or []
@@ -194,6 +195,8 @@ def observe_metrics(provider, definition, events, *, is_audio, trail_ms, tags=()
         following = inputs[index + 1] if index + 1 < len(inputs) else None
         window_end = following["content"]["stream_started_ms"] if following else math.inf
         audio = sorted(n["received_ms"] for n in natives if is_audio(provider, n) and speech_end <= n["received_ms"] < window_end)
+        if cut is not None:
+            audio, window_end = cut(events, content.get("turn"), window_end, audio)
         results = [t for t in result_ms.values() if speech_end <= t < window_end]
         overlapped = any(is_audio(provider, n) and content["stream_started_ms"] <= n["received_ms"] < speech_end for n in natives)
         to_audio, speaking = None, False
