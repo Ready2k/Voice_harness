@@ -2,13 +2,15 @@
 import asyncio
 import base64
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import websockets
 
 from voice_harness import live_providers
-from voice_harness.adapters import AudioOut, ToolCall, TranscriptFinal, TurnEnd
+from voice_harness.adapters import AudioOut, ToolCall, TranscriptFinal, TurnEnd, Usage
 from voice_harness.adapters.openai_realtime import OpenAIRealtimeAdapter
 from voice_harness.adapters.polyai_realtime import DEFAULT_URL, PolyAIRealtimeAdapter, key_from_env
 
@@ -102,6 +104,34 @@ class PolyAIAdapterTests(unittest.IsolatedAsyncioTestCase):
                          "a0e99841-438c-4a64-b679-ae501e7d6091")
 
 
+    async def test_connected_time_is_handed_over_once_at_close(self):
+        adapter, _ = await self.open()
+        seen = []
+        adapter.usage_sink = seen.append
+        await asyncio.sleep(0.15)
+        await adapter.close("done")
+        await adapter.close("again")
+        self.assertEqual(len(seen), 1)
+        self.assertGreaterEqual(seen[0].raw["connected_seconds"], 0.15)
+
+    async def test_connected_time_stops_when_the_server_drops_the_session(self):
+        adapter, _ = await self.open()
+        seen = []
+        adapter.usage_sink = seen.append
+        self.server.close()
+        await asyncio.wait_for(adapter._reader, 5)
+        await asyncio.sleep(0.5)
+        await adapter.close("done")
+        self.assertLess(seen[0].raw["connected_seconds"], 0.4)
+
+    async def test_without_a_sink_connected_time_precedes_the_end_of_the_stream(self):
+        adapter, _ = await self.open()
+        await adapter.close("done")
+        events = [ev async for ev in adapter.receive()]
+        self.assertIsInstance(events[-1], Usage)
+        self.assertIn("connected_seconds", events[-1].raw)
+
+
 class OpenAIUnchanged(unittest.TestCase):
     def test_openai_adapter_still_sends_its_own_url_auth_and_session(self):
         adapter = OpenAIRealtimeAdapter(api_key="k", url="wss://example.test/v1/realtime")
@@ -126,6 +156,9 @@ class Registration(unittest.TestCase):
             self.assertEqual(live_providers.availability("polyai-live", self.LIVE), (False, "NO_POLYAI_API_KEY"))
             self.assertEqual(live_providers.availability("polyai-live", {**self.LIVE, "polyai": KEY}), (True, None))
             self.assertNotIn(KEY, json.dumps(live_providers.requirements("polyai-live", {**self.LIVE, "polyai": KEY})))
+
+    def test_close_time_usage_reaches_the_recorder(self):
+        self.assertIn("polyai-live", live_providers.CLOSE_TIME_USAGE)
 
     def test_transport_matches_openai_realtime(self):
         adapter, config = live_providers._adapter("polyai-live")
@@ -154,13 +187,20 @@ class Registration(unittest.TestCase):
         self.assertEqual(bakeoff.BakeoffRequest(name="pair", provider_config_ids=["openai-realtime-live", "polyai-live"])
                          .provider_config_ids[1], "polyai-live")
         self.assertIn("wait for them to finish", target_prompts.instructions("advanced-v1", "polyai-live"))
-        self.assertEqual(live_providers.capability_binding("polyai-live")["capability_status"], "diagnostic_unverified")
 
-    def test_coverage_lists_it_as_implemented_without_a_capability_report(self):
-        from voice_harness.coverage import build_registry
+    def test_without_a_capability_report_it_is_implemented_but_diagnostic(self):
+        from voice_harness import coverage
 
-        entry = next(c for c in build_registry() if c.provider_family == "polyai_dialog_rsn")
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(coverage, "DEFAULT_REPORT_DIR", Path(empty)):
+            entry = next(c for c in coverage.build_registry() if c.provider_family == "polyai_dialog_rsn")
+            binding = live_providers.capability_binding("polyai-live")
         self.assertEqual((entry.coverage_state, entry.reason_codes), ("implemented_but_unverified", ("NO_CAPABILITY_REPORT",)))
+        self.assertEqual((binding["capability_status"], binding["capability_report_id"]), ("diagnostic_unverified", None))
+
+    def test_conformance_driver_runs_the_polyai_adapter(self):
+        from voice_harness.adapters.polyai_realtime import conformance_factory
+
+        self.assertIsInstance(conformance_factory()[0], PolyAIRealtimeAdapter)
 
 
 if __name__ == "__main__":

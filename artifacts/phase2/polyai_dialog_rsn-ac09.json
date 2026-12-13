@@ -1,0 +1,41 @@
+{
+  "provider": "polyai",
+  "model_id": "dialog-rsn-1.1",
+  "dimensions": {
+    "audio_in": {
+      "status": "pass"
+    },
+    "audio_out": {
+      "status": "pass",
+      "chunks": 1
+    },
+    "tool_result_correlation": {
+      "status": "pass",
+      "call_id": "call_5533f341a0f541989892418d095"
+    },
+    "interruption": {
+      "status": "pass",
+      "barge_in": {
+        "barge_in": "synthetic_speech",
+        "speech_ms": 4616,
+        "stream_s": 4.62
+      },
+      "audio_chunks_after_interrupt": 0,
+      "audio_stop_ms": 0,
+      "generated_audio_ms": 949,
+      "interrupted_audio_end_ms": 949,
+      "truncate": {
+        "item_id": "item_a4b871244ae54d0f844679b2036",
+        "audio_end_ms": 949,
+        "history_truncation": "acknowledged"
+      }
+    },
+    "error": {
+      "status": "pass"
+    }
+  },
+  "excluded": {},
+  "failures": [],
+  "passed": true,
+  "capability_report_id": "cap_polyai_dialog_rsn_1_1_20261213"
+}

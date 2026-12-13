@@ -91,6 +91,9 @@ TESTED_MODELS = {
 }
 
 
+# Adapters that hand over usage as the session closes, after the event queue has stopped being read: it goes straight to the recorder.
+CLOSE_TIME_USAGE = ("openai-live", "elevenlabs-live", "xai-voice-live", "polyai-live")
+
 # Explicit-commit providers are told the turn ended this long after the end of speech: an emulated endpointing delay
 # in line with common server-VAD silence windows, so they are neither charged for the harness's trailing silence nor
 # excused all endpointing. Provider-VAD providers pay their own. ``HARNESS_COMMIT_DELAY_MS`` overrides it.
@@ -476,7 +479,7 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
     tested = TESTED_MODELS[provider_config_id]
     recorder = UsageRecorder(engine.database, run_id, provider=metadata["family"], model=tested["model_id"],
                              region=getattr(adapter, "region", None))
-    if provider_config_id in ("openai-live", "elevenlabs-live", "xai-voice-live"):
+    if provider_config_id in CLOSE_TIME_USAGE:
         adapter.usage_sink = recorder.observe
 
     assessor = IndependentAssessor(engine, select_backend(), retention=ReplyRetention.from_env(evidence))
@@ -559,7 +562,7 @@ async def _run_interactive(engine, run_id, provider_config_id, scenario_id, call
         metadata.update(parity_binding(provider_config_id, config, assessor.backend))
         recorder = UsageRecorder(engine.database, run_id, provider=metadata["family"],
                                  model=TESTED_MODELS[provider_config_id]["model_id"])
-        if provider_config_id in ("openai-live", "elevenlabs-live", "xai-voice-live"):
+        if provider_config_id in CLOSE_TIME_USAGE:
             adapter.usage_sink = recorder.observe
         runner = InteractiveScenarioRunner(
             engine, run_id, adapter, assessor, scenario_id,
@@ -623,7 +626,7 @@ async def run_manual(engine, run_id, config, bridge, evidence=None):
     tested = TESTED_MODELS[provider_config_id]
     recorder = UsageRecorder(engine.database, run_id, provider=metadata["family"], model=tested["model_id"],
                              region=getattr(adapter, "region", None))
-    if provider_config_id in ("openai-live", "elevenlabs-live", "xai-voice-live"):
+    if provider_config_id in CLOSE_TIME_USAGE:
         adapter.usage_sink = recorder.observe
     session = ManualSession(
         engine, run_id, adapter, assessor, config["scenario_id"], bridge=bridge,

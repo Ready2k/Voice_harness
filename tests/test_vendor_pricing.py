@@ -1,6 +1,7 @@
 """The committed vendor price table loads, never carries an unestablished price and matches recorder identifiers."""
 
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 from voice_harness import cost
@@ -67,7 +68,7 @@ class VendorPricingTable(unittest.TestCase):
 class NewestTableIsTheDefault(unittest.TestCase):
     def test_serve_live_defaults_to_the_newest_vendor_table(self):
         newest = sorted(PRICING.glob("vendor-pricing-*.json"))[-1].name
-        self.assertEqual(newest, "vendor-pricing-2026-10-30.json")
+        self.assertEqual(newest, "vendor-pricing-2026-12-13.json")
         makefile = Path(__file__).parent.parent / "Makefile"
         if not makefile.exists():
             self.skipTest("the Makefile is not shipped into the test image")
@@ -164,10 +165,6 @@ class GeminiModalitySplit(unittest.TestCase):
         self.assertNotIn("audio_input_tokens", {r["meter_id"] for r in self.reports(image)})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Table20261029(unittest.TestCase):
     def test_gemini_38_rows_cite_the_vertex_page_and_prices_are_unchanged_from_10_24(self):
         new = {t.tariff_id: t for t in load_table(PRICING / "vendor-pricing-2026-10-29.json").tariffs}
@@ -187,3 +184,69 @@ class Table20261030(unittest.TestCase):
         self.assertEqual((new["openai-judge-sol-in"].unit_price, new["openai-judge-sol-in"].cached_unit_price), ("2.00", "0.20"))
         self.assertEqual(new["openai-judge-sol-out"].unit_price, "10.00")
         self.assertEqual({new[t].model for t in ("openai-judge-sol-in", "openai-judge-sol-out")}, {"gpt-6-sol"})
+
+
+class Table20261213(unittest.TestCase):
+    """PolyAI Dialog-RSN-1: connected time and text tokens priced, audio tokens not charged (reconciled with a bill)."""
+
+    def setUp(self):
+        self.table = load_table(PRICING / "vendor-pricing-2026-12-13.json")
+        self.rows = {t.tariff_id: t for t in self.table.tariffs}
+
+    def events(self, usage_date):
+        from unittest.mock import patch
+
+        from voice_harness.adapters import Usage
+        from voice_harness.cost_recorder import UsageRecorder
+
+        recorder = UsageRecorder(None, "run", provider=FAMILIES["polyai-live"], model=TESTED_MODELS["polyai-live"]["model_id"],
+                                 clock=lambda: usage_date)
+        tokens = {"input_tokens": 1100, "output_tokens": 100, "input_token_details": {
+                      "text_tokens": 1000, "audio_tokens": 100, "cached_tokens": 600,
+                      "cached_tokens_details": {"text_tokens": 600, "audio_tokens": 0}},
+                  "output_token_details": {"text_tokens": 100, "audio_tokens": 0}, "response_status": "completed"}
+        with patch.object(recorder, "_append", side_effect=lambda reports: reports):
+            reports = recorder.observe(Usage(session_id="s", turn_id="r1", input_tokens=1100, output_tokens=100, raw=tokens))
+            reports += recorder.observe(Usage(session_id="s", raw={"connected_seconds": 30.0}))
+        return [{"type": "cost.usage_reported", "content": r, "event_id": f"e{i}"} for i, r in enumerate(reports)] + [
+            {"type": "cost.expectation_declared", "content": {"components": ["voice"], "declared_by": "t"}, "event_id": "x"}]
+
+    def test_every_earlier_row_is_unchanged(self):
+        old = load_table(PRICING / "vendor-pricing-2026-10-30.json")
+        self.assertEqual([t for t in self.table.tariffs if not t.tariff_id.startswith("polyai-")], old.tariffs)
+
+    def test_connected_time_is_an_estimate_and_tokens_are_provider_reported(self):
+        lines, summary, _ = cost.derive("run", self.events("2026-12-13"), self.table)
+        amounts = {x["meter_id"]: (x["amount"], x["provenance"]) for x in lines}
+        self.assertEqual(amounts["connected_audio_seconds"], ("0.010000", "estimated"))
+        self.assertEqual(amounts["text_input_tokens"], ("0.000920", "provider_reported_usage"))  # 400 at $2.00, 600 cached at $0.20
+        self.assertEqual(amounts["text_output_tokens"], ("0.000500", "provider_reported_usage"))
+        connected = next(x for x in lines if x["meter_id"] == "connected_audio_seconds")
+        self.assertIn("HARNESS_MEASURED_NOT_PROVIDER_REPORTED: PolyAI", connected["assumptions"][0])
+        self.assertEqual(summary["summaries"][0]["known_subtotal"], "0.011420")
+
+    def test_audio_tokens_are_an_evidenced_zero_so_the_run_is_complete(self):
+        lines, summary, _ = cost.derive("run", self.events("2026-12-13"), self.table)
+        audio = [x for x in lines if x["meter_id"].startswith("audio_")]
+        self.assertEqual([(x["amount"], x["tariff"]["source_status"]) for x in audio], [("0.000000", "operator_attested")] * 2)
+        self.assertEqual((summary["completeness"], summary["summaries"][0]["total_cost"]), ("complete", "0.011420"))
+
+    def test_text_tokens_alone_reproduce_the_9_december_bill(self):
+        """Ledger totals for that day against PolyAI's dashboard: $0.25 input, $0.17 cached input, $0.12 output."""
+        text, cached, audio, cached_audio, output = 965657, 842944, 34824, 17222, 24515
+        rate_in, rate_out = self.rows["polyai-text-in"], self.rows["polyai-text-out"]
+        million = Decimal(1000000)
+        self.assertEqual(round((text - cached) / million * Decimal(rate_in.unit_price), 2), Decimal("0.25"))
+        self.assertEqual(round(cached / million * Decimal(rate_in.cached_unit_price), 2), Decimal("0.17"))
+        self.assertEqual(round(output / million * Decimal(rate_out.unit_price), 2), Decimal("0.12"))
+        with_audio = (text - cached + audio - cached_audio) / million * Decimal(rate_in.unit_price)
+        self.assertEqual(round(with_audio, 2), Decimal("0.28"))  # not what was billed
+
+    def test_the_9_december_bakeoff_stays_unpriced(self):
+        lines, summary, _ = cost.derive("run", self.events("2026-12-09"), self.table)
+        self.assertEqual({x["unknown_reason"] for x in lines}, {"NO_TARIFF_FOR_METER_DATE"})
+        self.assertEqual(summary["completeness"], "unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -347,7 +347,13 @@ class OpenAIRealtimeAdapter:
             self._reader.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self._reader
-        await self._queue.put(_END)
+        try:
+            self._disconnected()
+        finally:
+            await self._queue.put(_END)
+
+    def _disconnected(self) -> None:
+        """Hook: the socket is closed and the event stream is about to end."""
 
     async def receive(self) -> AsyncIterator[Any]:
         while True:
@@ -549,16 +555,21 @@ def _synth_macos(text: str, *, lead_ms: int, trail_ms: int) -> bytes:
     return bytes(SAMPLE_RATE * 2 * lead_ms // 1000) + pcm + bytes(SAMPLE_RATE * 2 * trail_ms // 1000)
 
 
-def conformance_factory():
-    """AC-09 driver: (adapter, prime). Config is baked in; the harness opens with only a session id."""
+COUNT_PROMPT = "Count from one to thirty slowly, one number per sentence."
+
+
+def conformance_factory(base: type[OpenAIRealtimeAdapter] = OpenAIRealtimeAdapter, *, long_reply: str = COUNT_PROMPT,
+                        unless: str = "asked to count"):
+    """AC-09 driver: (adapter, prime). Config is baked in; the harness opens with only a session id. ``long_reply`` is the
+    request whose answer is long enough to interrupt, and ``unless`` the matching exception to short answers."""
     tool = {"name": "get_account_summary", "description": "Account summary",
             "parameters": {"type": "object", "properties": {"account_id": {"type": "string"}}}}
 
-    class _Conformance(OpenAIRealtimeAdapter):
+    class _Conformance(base):
         async def open_session(self, config):
             return await super().open_session({
                 **config, "tools": [tool], "turn_detection": "manual",
-                "instructions": "Banking test assistant. Keep answers to one short sentence unless asked to count."
+                "instructions": f"Banking test assistant. Keep answers to one short sentence unless {unless}."
                                 " Use tools for accounts."})
 
     adapter = _Conformance()
@@ -570,13 +581,13 @@ def conformance_factory():
             await asyncio.sleep(3)  # let the greeting finish
             await adapter.send_text("What is the balance for account ACC-001?")
         elif dimension == "interruption":
-            return await _barge_in(adapter)
+            return await _barge_in(adapter, long_reply)
         return None
 
     return adapter, prime
 
 
-async def _barge_in(adapter: OpenAIRealtimeAdapter) -> dict[str, Any]:
+async def _barge_in(adapter: OpenAIRealtimeAdapter, long_reply: str = COUNT_PROMPT) -> dict[str, Any]:
     """Real barge-in: long answer, then synthetic caller speech streamed in 20 ms chunks mid-response."""
     pcm = synth_caller_pcm()
     with contextlib.suppress(asyncio.TimeoutError):
@@ -584,7 +595,7 @@ async def _barge_in(adapter: OpenAIRealtimeAdapter) -> dict[str, Any]:
     # interrupt_response: server cancels on speech; create_response off so no new answer pollutes the check
     await adapter.configure_turn_detection(
         {"type": "server_vad", "interrupt_response": True, "create_response": False})
-    await adapter.send_text("Count from one to thirty slowly, one number per sentence.")
+    await adapter.send_text(long_reply)
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:  # at least ~1.5 s of generated audio before the caller speaks
         if adapter._item_id and adapter._item_audio_bytes.get(adapter._item_id, 0) >= SAMPLE_RATE * 2 * 3 // 2:

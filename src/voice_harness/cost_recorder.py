@@ -32,6 +32,11 @@ HARNESS_MEASURED_CONNECTED = "harness_measured_connected_seconds"
 HARNESS_MEASURED_CONNECTED_NOTE = ("HARNESS_MEASURED_NOT_PROVIDER_REPORTED: ElevenLabs returns no usage events; seconds are the "
                                    "harness's own timing of the open agent session, priced at the connected-minute rate. The agent's "
                                    "LLM and any burst or silence adjustment are not included")
+POLYAI_CONNECTED_NOTE = ("HARNESS_MEASURED_NOT_PROVIDER_REPORTED: PolyAI bills connected time per second but reports it in no event; "
+                         "seconds are the harness's own timing of the open WebSocket, priced at the connected-minute rate with no "
+                         "rounding. Text tokens are separate provider-reported lines")
+# Providers billed for connected time that they do not report: the adapter's own timing is priced, always as an estimate.
+CONNECTED_TIME_NOTES = {"elevenlabs_agents": HARNESS_MEASURED_CONNECTED_NOTE, "polyai_dialog_rsn": POLYAI_CONNECTED_NOTE}
 HARNESS_COUNTED_TEXT_INPUTS = "harness_counted_text_inputs"
 HARNESS_COUNTED_TEXT_INPUTS_NOTE = ("UNIT_ASSUMED: xAI lists '$0.004 / text input' without defining the unit; the harness counts each "
                                     "user text item it sent as one text input, so this is an upper-bound estimate")
@@ -112,7 +117,7 @@ class UsageRecorder:
 
     def _usage(self, event):
         raw = dict(event.raw or {})
-        if self.provider == "elevenlabs_agents" and "connected_seconds" in raw:
+        if self.provider in CONNECTED_TIME_NOTES and "connected_seconds" in raw:
             scope = event.session_id or self._session or "session"
             seconds = raw["connected_seconds"]
             quantity = None if seconds is None else format(Decimal(str(seconds)), "f")
@@ -128,7 +133,7 @@ class UsageRecorder:
                     "usage_date": self._clock(), "interval_start_ms": None, "interval_end_ms": None,
                     "estimation_method": HARNESS_MEASURED_CONNECTED, "assumptions": [note],
                     "unknown_reason": None if seconds is not None else NO_USAGE, "evidence_event_ids": []}
-            reports = [line("connected_audio_seconds", self.service, self.model, HARNESS_MEASURED_CONNECTED_NOTE)]
+            reports = [line("connected_audio_seconds", self.service, self.model, CONNECTED_TIME_NOTES[self.provider])]
             if raw.get("agent_llm"):  # the agent's LLM is billed on top; ElevenLabs only publishes a per-minute estimate
                 reports.append(line("agent_llm_estimated_seconds", "elevenlabs_agent_llm", raw["agent_llm"],
                                     "LLM cost is ElevenLabs' per-minute estimate for this agent, applied to harness-measured connected time"))

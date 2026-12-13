@@ -163,7 +163,7 @@ call, turn start and end, interrupted, usage, error). Unsupported features are d
 | Amazon Nova Sonic | `amazon.nova-2-5-sonic`, us-east-1 | Bedrock bidirectional stream via a Node bridge | Verified (AC-09 pass, interruption excluded) |
 | xAI Grok Voice | `grok-voice-3.0` | WebSocket | Verified (AC-09 5 of 5) |
 | Google Gemini Live | `gemini-3.8-live` | Vertex AI Live WebSocket, ADC | 3.8 live probe and AC-09 pass (client truncation excluded); version unresolved |
-| PolyAI Dialog-RSN-1 | `dialog-rsn-1.1` | OpenAI-Realtime-compatible WebSocket (`polyai_realtime.py` subclasses the OpenAI adapter), `X-API-KEY` | No capability report yet, so runs are `diagnostic_unverified`; connected time unpriced |
+| PolyAI Dialog-RSN-1 | `dialog-rsn-1.1` | OpenAI-Realtime-compatible WebSocket (`polyai_realtime.py` subclasses the OpenAI adapter), `X-API-KEY` | Probe `polyai_probe.py` and AC-09 pass 5 of 5 (13 December 2026), interruption included; runs fall back to `diagnostic_unverified` when the report expires (7 days). No session resumption, no MCP; audio alignment unobserved. Cost = harness-measured connected time + provider-reported text tokens; audio tokens are not charged |
 | ElevenLabs Agents | `elevenlabs-agent` (agent LLM recorded per run; agent default `gemini-3.5-flash`) | Agents WebSocket, stored agent | Probe `elevenlabs_probe.py`, AC-09 pass with interruption excluded (no client truncate); `PHASE4_NOTES_elevenlabs.md` |
 
 Support state is *derived*, never asserted. `implemented_and_verified` needs an adapter, a valid unexpired
@@ -200,7 +200,7 @@ Compose suite. A `pages.yml` workflow publishes the research archive; it is not 
 ## 9. Known limits
 
 - Fixture audio is silence, so mock-provider tests show enforcement mechanics, not audibility or ASR accuracy.
-- Most live results are single samples. Repeated sets: the 28 Oct fair bake-off (6 providers × 40 scenarios × 3 repetitions, `advanced-v1`) and the 29/30 Oct bake-off (5 providers on `standardised-v2`; GPT-Live failed pre-flight under that prompt, so its 28 Oct `advanced-v1` cells are carried over and labelled `mixed` in the report's prompt disclosure). They differ in prompts, voices and caller, so they are not like for like. The shipped pricing table has no priced tariffs, so cost is `unknown` unless `HARNESS_PRICING_TABLE` points at a dated vendor table (`artifacts/pricing/`, latest `vendor-pricing-2026-10-30.json`, partial, primary-source). Cache-write premiums on OpenAI judge calls are not metered, so judge cost can read up to about 25% of its input component low.
+- Most live results are single samples. Repeated sets: the 28 Oct fair bake-off (6 providers × 40 scenarios × 3 repetitions, `advanced-v1`) and the 29/30 Oct bake-off (5 providers on `standardised-v2`; GPT-Live failed pre-flight under that prompt, so its 28 Oct `advanced-v1` cells are carried over and labelled `mixed` in the report's prompt disclosure). They differ in prompts, voices and caller, so they are not like for like. The shipped pricing table has no priced tariffs, so cost is `unknown` unless `HARNESS_PRICING_TABLE` points at a dated vendor table (`artifacts/pricing/`, latest `vendor-pricing-2026-12-13.json`, partial, primary-source). Cache-write premiums on OpenAI judge calls are not metered, so judge cost can read up to about 25% of its input component low.
 - Audio alignment, reconnect/resume and direct MCP are Unknown for every provider.
 - Narrowband and noise are simple synthetic shaping, not measured telephony.
 - Private signing keys live on disk; there is no KMS or HSM.

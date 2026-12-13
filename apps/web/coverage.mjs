@@ -50,6 +50,9 @@ export function reverifyPlan(family) {
     elevenlabs_agents: { needs: "ELEVENLABS_API_KEY set in the environment and a stored agent (python -m voice_harness.adapters.elevenlabs_agent setup).",
       probe: "PYTHONPATH=src .venv/bin/python scripts/probe/elevenlabs_probe.py",
       build: BUILD + "from-elevenlabs-observations artifacts/phase0/elevenlabs-observations-<timestamp>.json --report-id <report-id>" },
+    polyai_dialog_rsn: { needs: "POLYAI_API_KEY (or polyai) set in the environment.",
+      probe: "PYTHONPATH=src .venv/bin/python scripts/probe/polyai_probe.py",
+      build: BUILD + "from-polyai-observations artifacts/phase0/polyai-observations-<timestamp>.json --report-id <report-id>" },
   };
   return plans[family] ?? null;
 }

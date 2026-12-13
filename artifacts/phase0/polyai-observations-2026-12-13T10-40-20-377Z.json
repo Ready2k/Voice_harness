@@ -1,0 +1,153 @@
+{
+  "meta": {
+    "startedAt": "2026-12-13T10:40:20.377888+00:00",
+    "python": "3.14.5",
+    "websockets": "17.2",
+    "sessionCreated": {
+      "model": "dialog-rsn-1.1",
+      "type": "realtime",
+      "output_modalities": [
+        "audio"
+      ],
+      "expires_at": 1797162021
+    },
+    "sessionUpdated": {
+      "model": "dialog-rsn-1.1",
+      "audio": {
+        "input": {
+          "format": {
+            "rate": 24000,
+            "type": "audio/pcm"
+          },
+          "turn_detection": null
+        },
+        "output": {
+          "format": {
+            "rate": 24000,
+            "type": "audio/pcm"
+          }
+        }
+      }
+    },
+    "eventTypes": [
+      "conversation.item.added",
+      "conversation.item.done",
+      "conversation.item.input_audio_transcription.completed",
+      "conversation.item.input_audio_transcription.delta",
+      "conversation.item.retrieved",
+      "conversation.item.truncated",
+      "error",
+      "input_audio_buffer.committed",
+      "input_audio_buffer.speech_started",
+      "input_audio_buffer.speech_stopped",
+      "response.content_part.added",
+      "response.content_part.done",
+      "response.created",
+      "response.done",
+      "response.function_call_arguments.delta",
+      "response.function_call_arguments.done",
+      "response.output_audio.delta",
+      "response.output_audio.done",
+      "response.output_audio_transcript.delta",
+      "response.output_audio_transcript.done",
+      "response.output_item.added",
+      "response.output_item.done",
+      "session.created",
+      "session.updated"
+    ],
+    "connectedSeconds": 50.5,
+    "tokens": {
+      "input": 6070,
+      "cached": 4889,
+      "output": 353,
+      "audio": 251
+    },
+    "estimatedUsd": 0.022
+  },
+  "evidence": {
+    "input_codecs_rates": [
+      "poly_ev_3"
+    ],
+    "output_codecs_rates": [
+      "poly_ev_3"
+    ],
+    "turn_signalling": [
+      "poly_ev_256",
+      "poly_ev_569"
+    ],
+    "audio_in": [
+      "poly_ev_57",
+      "poly_ev_270"
+    ],
+    "transcript_finality": [
+      "poly_ev_270"
+    ],
+    "cancel_truncate": [
+      "poly_ev_322",
+      "poly_ev_324",
+      "poly_ev_415",
+      "poly_ev_421",
+      "poly_ev_423"
+    ],
+    "direct_mcp": [
+      "poly_ev_620"
+    ],
+    "reconnect_resume": [
+      "poly_ev_623"
+    ]
+  },
+  "notes": {
+    "input_codecs_rates": [
+      "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+    ],
+    "output_codecs_rates": [
+      "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+    ],
+    "tool_arguments_and_results": [
+      "no function call within 30 s"
+    ],
+    "turn_signalling": [
+      "push-to-talk: input_audio_buffer.committed, then response.create",
+      "model-decided turn: speech_started, speech_stopped, then a reply with no commit",
+      "interrupt_response false: error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+    ],
+    "audio_in": [
+      "synthetic speech appended as 20 ms frames",
+      "transcribed as 'What does your policy say about identity verification?'"
+    ],
+    "transcript_finality": [
+      "caller transcript .completed, usage type duration"
+    ],
+    "cancel_truncate": [
+      "client response.cancel ended the reply with status cancelled",
+      "truncate after a client cancel: acknowledged",
+      "caller speech over a reply: speech_started seen, reply status cancelled",
+      "server cancelled the reply on caller speech",
+      "truncate after the barge-in: acknowledged",
+      "history kept after truncation: 'I can\u2019t count for you-'"
+    ],
+    "direct_mcp": [
+      "session.update with an MCP tool: error unsupported_parameter param=tools[0].type"
+    ],
+    "audio_alignment": [
+      "fields that could carry timing: ['audio_end_ms', 'audio_start_ms']; none aligns reply words to audio unless listed"
+    ],
+    "reconnect_resume": [
+      "a fresh connection after close succeeded; it is a new session, not a resumed one"
+    ]
+  },
+  "outcomes": {
+    "client_cancel": "cancelled",
+    "truncate_after_client_cancel": "acknowledged",
+    "barge_in": "cancelled",
+    "truncate_after_barge_in": "acknowledged",
+    "model_decided_turn": true,
+    "mcp_tool": "error unsupported_parameter param=tools[0].type",
+    "interrupt_response_false": "error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+  },
+  "log_file": "artifacts/phase0/polyai-probe-2026-12-13T10-40-20-377Z.jsonl",
+  "flags": {
+    "sdk": "websockets 17.2 python 3.14.5",
+    "model": "dialog-rsn-1.1"
+  }
+}

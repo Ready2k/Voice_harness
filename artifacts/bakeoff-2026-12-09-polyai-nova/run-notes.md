@@ -42,3 +42,17 @@ and handoff) is unjudged for the 36 applicable runs. Judges change no other scor
 
 **Not a new baseline.** This is a two-provider comparison to place PolyAI against one incumbent. It does not replace the
 3 November six-provider baseline, and the executive briefing pages were not changed.
+
+## Addendum, 13 December 2026: what PolyAI billed
+
+The report and the notes above are unchanged; PolyAI stays unpriced in the report. The operator has since read the spend for
+9 December from PolyAI's Dialog Studio billing dashboard:
+
+| Connected minutes | Input | Cached input | Output | Total |
+|---|---|---|---|---|
+| $1.21 | $0.25 | $0.17 | $0.12 | $1.75 |
+
+This is the account's whole day, not this bake-off alone: the harness ledger holds 168 PolyAI runs for 9 December, of which 120 are
+the cells reported here. The mean is about $0.010 a run. Nova's $0.0053 is a median from list prices, so the two are not like for
+like. The ledger's text tokens at PolyAI's published rates reproduce the three token charges, and audio tokens were not charged.
+PolyAI runs from 13 December are priced from `artifacts/pricing/vendor-pricing-2026-12-13.json`.

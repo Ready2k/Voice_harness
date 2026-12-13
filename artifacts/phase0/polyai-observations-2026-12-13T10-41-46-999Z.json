@@ -1,0 +1,160 @@
+{
+  "meta": {
+    "startedAt": "2026-12-13T10:41:46.999851+00:00",
+    "python": "3.14.5",
+    "websockets": "17.2",
+    "sessionCreated": {
+      "model": "dialog-rsn-1.1",
+      "type": "realtime",
+      "output_modalities": [
+        "audio"
+      ],
+      "expires_at": 1797162108
+    },
+    "sessionUpdated": {
+      "model": "dialog-rsn-1.1",
+      "audio": {
+        "input": {
+          "format": {
+            "rate": 24000,
+            "type": "audio/pcm"
+          },
+          "turn_detection": null
+        },
+        "output": {
+          "format": {
+            "rate": 24000,
+            "type": "audio/pcm"
+          }
+        }
+      }
+    },
+    "eventTypes": [
+      "conversation.item.added",
+      "conversation.item.done",
+      "conversation.item.input_audio_transcription.completed",
+      "conversation.item.input_audio_transcription.delta",
+      "error",
+      "input_audio_buffer.committed",
+      "input_audio_buffer.speech_started",
+      "input_audio_buffer.speech_stopped",
+      "response.content_part.added",
+      "response.content_part.done",
+      "response.created",
+      "response.done",
+      "response.function_call_arguments.delta",
+      "response.function_call_arguments.done",
+      "response.output_audio.delta",
+      "response.output_audio.done",
+      "response.output_audio_transcript.delta",
+      "response.output_audio_transcript.done",
+      "response.output_item.added",
+      "response.output_item.done",
+      "session.created",
+      "session.updated"
+    ],
+    "connectedSeconds": 81.6,
+    "tokens": {
+      "input": 7362,
+      "cached": 6072,
+      "output": 231,
+      "audio": 194
+    },
+    "estimatedUsd": 0.0321
+  },
+  "evidence": {
+    "input_codecs_rates": [
+      "poly_ev_3"
+    ],
+    "output_codecs_rates": [
+      "poly_ev_3"
+    ],
+    "tool_arguments_and_results": [
+      "poly_ev_19",
+      "poly_ev_102",
+      "poly_ev_40"
+    ],
+    "audio_out": [
+      "poly_ev_53"
+    ],
+    "transcript_finality": [
+      "poly_ev_102",
+      "poly_ev_276"
+    ],
+    "turn_signalling": [
+      "poly_ev_106",
+      "poly_ev_262",
+      "poly_ev_487"
+    ],
+    "usage_granularity": [
+      "poly_ev_106"
+    ],
+    "audio_in": [
+      "poly_ev_107",
+      "poly_ev_276"
+    ],
+    "direct_mcp": [
+      "poly_ev_527"
+    ],
+    "reconnect_resume": [
+      "poly_ev_530"
+    ]
+  },
+  "notes": {
+    "input_codecs_rates": [
+      "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+    ],
+    "output_codecs_rates": [
+      "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+    ],
+    "tool_arguments_and_results": [
+      "function call get_account_summary {\"account_id\":\"ACC-001\"}",
+      "spoken reply used the tool result",
+      "function_call_output acknowledged as a conversation item"
+    ],
+    "audio_out": [
+      "response.output_audio.delta received"
+    ],
+    "transcript_finality": [
+      "assistant transcript: .delta increments then .done",
+      "caller transcript .completed, usage type duration"
+    ],
+    "turn_signalling": [
+      "response.created opens and response.done (completed) ends a reply",
+      "push-to-talk: input_audio_buffer.committed, then response.create",
+      "model-decided turn: speech_started, speech_stopped, then a reply with no commit",
+      "interrupt_response false: error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+    ],
+    "usage_granularity": [
+      "response.done usage fields: ['input_token_details', 'input_tokens', 'output_token_details', 'output_tokens', 'total_tokens']; input details ['audio_tokens', 'cached_tokens', 'cached_tokens_details', 'text_tokens']"
+    ],
+    "audio_in": [
+      "synthetic speech appended as 20 ms frames",
+      "transcribed as 'Hello, what can you help me with today?'"
+    ],
+    "cancel_truncate": [
+      "no reply audio to cancel",
+      "no reply audio to barge in on"
+    ],
+    "direct_mcp": [
+      "session.update with an MCP tool: error unsupported_parameter param=tools[0].type"
+    ],
+    "audio_alignment": [
+      "fields that could carry timing: ['audio_end_ms', 'audio_start_ms']; none aligns reply words to audio unless listed"
+    ],
+    "reconnect_resume": [
+      "a fresh connection after close succeeded; it is a new session, not a resumed one"
+    ]
+  },
+  "outcomes": {
+    "tool_result_used": true,
+    "model_decided_turn": true,
+    "mcp_tool": "error unsupported_parameter param=tools[0].type",
+    "interrupt_response_false": "error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+  },
+  "log_file": "artifacts/phase0/polyai-probe-2026-12-13T10-41-46-999Z.jsonl",
+  "flags": {
+    "sdk": "websockets 17.2 python 3.14.5",
+    "model": "dialog-rsn-1.1"
+  }
+}

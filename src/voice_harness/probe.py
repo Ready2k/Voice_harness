@@ -45,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     ol.add_argument("path")
     ol.add_argument("--report-id", required=True)
     ol.add_argument("--attest", action="store_true", help="record the operator terms attestation")
+    op = sub.add_parser("from-polyai-observations", help="build a report from polyai_probe.py output")
+    op.add_argument("path")
+    op.add_argument("--report-id", required=True)
     sub.add_parser("schema", help="print the JSON Schema")
     a = ap.parse_args(argv)
 
@@ -79,6 +82,11 @@ def main(argv: list[str] | None = None) -> int:
         from .elevenlabs_report import load as load_elevenlabs
 
         print(load_elevenlabs(a.path, a.report_id, OPERATOR_ATTESTATION if a.attest else None).model_dump_json(indent=2))
+        return 0
+    if a.cmd == "from-polyai-observations":  # no --attest: OPERATOR_ATTESTATION does not cover PolyAI's terms
+        from .polyai_report import load as load_polyai
+
+        print(load_polyai(a.path, a.report_id).model_dump_json(indent=2))
         return 0
     if a.cmd == "from-google-observations":
         from .google_report import load as load_google

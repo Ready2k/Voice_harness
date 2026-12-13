@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "report_id": "cap_polyai_dialog_rsn_1_1_20261213",
+  "provider_family": "polyai_dialog_rsn",
+  "api_surface": "realtime websocket wss://api.studio.poly.ai/v1/realtime",
+  "region": null,
+  "requested_model_id": "dialog-rsn-1.1",
+  "returned_model_id": "dialog-rsn-1.1",
+  "version_unresolved": false,
+  "checked_at": "2026-12-13T10:44:32.482520+00:00",
+  "expires_at": "2026-12-20T10:44:32.482520+00:00",
+  "adapter_version": "polyai_probe.py/0",
+  "sdk_version": "websockets 17.2 python 3.14.5",
+  "effective_session_config": {
+    "raw_event_log": "artifacts/phase0/polyai-probe-2026-12-13T10-43-53-077Z.jsonl",
+    "audio": "audio/pcm 24000 in and out, deployment default voice",
+    "turn_detection": "null (push-to-talk), then server_vad with create_response false and true",
+    "outcomes": {
+      "tool_result_used": true,
+      "client_cancel": "cancelled",
+      "truncate_after_client_cancel": "acknowledged",
+      "barge_in": "cancelled",
+      "truncate_after_barge_in": "acknowledged",
+      "model_decided_turn": true,
+      "mcp_tool": "error unsupported_parameter param=tools[0].type",
+      "interrupt_response_false": "error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+    }
+  },
+  "operator_terms_attestation": "2026-12-13, James Cregeen (operator), recorded from the operator's statement in session: accepts PolyAI's terms for testing with synthetic data.",
+  "rows": [
+    {
+      "name": "input_codecs_rates",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/limits",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_3"
+        ]
+      },
+      "limitations": [
+        "audio/pcm 24 kHz probed; 16 kHz, other rates and G.711 are documented but untested",
+        "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "output_codecs_rates",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_3"
+        ]
+      },
+      "limitations": [
+        "audio/pcm 24 kHz mono only; the rate of the received bytes was not measured independently",
+        "session.updated reports {\"rate\": 24000, \"type\": \"audio/pcm\"}"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "audio_in",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_106",
+          "poly_ev_275"
+        ]
+      },
+      "limitations": [
+        "synthetic speech only",
+        "synthetic speech appended as 20 ms frames",
+        "transcribed as 'Hello, what can you help me with today?'"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "audio_out",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_53"
+        ]
+      },
+      "limitations": [
+        "deployment default voice; other Cartesia voices untested",
+        "response.output_audio.delta received"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "tool_arguments_and_results",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_19",
+          "poly_ev_101",
+          "poly_ev_41"
+        ]
+      },
+      "limitations": [
+        "function tools only, one call per turn; a mismatched call_id is documented as accepted silently, so the harness must correlate",
+        "function call get_account_summary {\"account_id\":\"ACC-001\"}",
+        "spoken reply used the tool result",
+        "function_call_output acknowledged as a conversation item"
+      ],
+      "tool_mode": "gateway_bridge"
+    },
+    {
+      "name": "transcript_finality",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_101",
+          "poly_ev_275"
+        ]
+      },
+      "limitations": [
+        "a caller transcript can arrive after the reply has started",
+        "assistant transcript: .delta increments then .done",
+        "caller transcript .completed, usage type duration"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "audio_alignment",
+      "status": "unknown",
+      "evidence": {
+        "doc_url": null,
+        "doc_retrieved_at": null,
+        "probe_event_ids": []
+      },
+      "limitations": [
+        "no word or audio alignment event is documented or was observed",
+        "fields that could carry timing: ['audio_end_ms', 'audio_start_ms']; none aligns reply words to audio unless listed"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "turn_signalling",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_105",
+          "poly_ev_261",
+          "poly_ev_593"
+        ]
+      },
+      "limitations": [
+        "turn timing is the model's; turn_detection timing fields are ignored",
+        "response.created opens and response.done (completed) ends a reply",
+        "push-to-talk: input_audio_buffer.committed, then response.create",
+        "model-decided turn: speech_started, speech_stopped, then a reply with no commit",
+        "interrupt_response false: error unsupported_parameter param=audio.input.turn_detection.interrupt_response"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "cancel_truncate",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_335",
+          "poly_ev_337",
+          "poly_ev_437",
+          "poly_ev_444",
+          "poly_ev_446"
+        ]
+      },
+      "limitations": [
+        "one synthetic barge-in phrase; barge-in does not exist in push-to-talk",
+        "client response.cancel ended the reply with status cancelled",
+        "truncate after a client cancel: acknowledged",
+        "caller speech over a reply: speech_started seen, reply status cancelled",
+        "server cancelled the reply on caller speech",
+        "truncate after the barge-in: acknowledged",
+        "history kept after truncation: 'I can’t explain the-'"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "usage_granularity",
+      "status": "verified",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_105"
+        ]
+      },
+      "limitations": [
+        "tokens per response; connected time, which is also billed, is reported in no event",
+        "response.done usage fields: ['input_token_details', 'input_tokens', 'output_token_details', 'output_tokens', 'total_tokens']; input details ['audio_tokens', 'cached_tokens', 'cached_tokens_details', 'text_tokens']"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "reconnect_resume",
+      "status": "unsupported",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_645"
+        ]
+      },
+      "limitations": [
+        "documented: no session resumption; reconnect and resend context",
+        "a fresh connection after close succeeded; it is a new session, not a resumed one"
+      ],
+      "tool_mode": null
+    },
+    {
+      "name": "direct_mcp",
+      "status": "unsupported",
+      "evidence": {
+        "doc_url": "https://docs.poly.ai/api-reference/dialog-rsn-1/reference",
+        "doc_retrieved_at": "2026-12-13",
+        "probe_event_ids": [
+          "poly_ev_642"
+        ]
+      },
+      "limitations": [
+        "MCP tools are refused; tools are bridged by the harness gateway",
+        "session.update with an MCP tool: error unsupported_parameter param=tools[0].type"
+      ],
+      "tool_mode": "none"
+    }
+  ],
+  "limitations": [
+    "The requested model is ignored by the service; the returned model is the one the session reported",
+    "The wire format matches OpenAI Realtime but no row is inferred from that: each rests on PolyAI events",
+    "Caller audio was synthetic; one phrase per stage",
+    "The attestation records the operator's acceptance as stated on 2026-12-13; the operator supplied no wording and it does not say which terms documents were reviewed"
+  ]
+}

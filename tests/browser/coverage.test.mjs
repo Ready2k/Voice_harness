@@ -126,7 +126,7 @@ test("probeRow reports direction and errors without inventing an outcome", () =>
 import { reverifyPlan, needsReverify, reverifyDisclosure, REVERIFY_COST_WARNING } from "../../apps/web/coverage.mjs";
 
 test("reverify plans use the real probe commands per family and need no invented flags", () => {
-  const fs = ["aws_nova_sonic", "openai", "xai_grok_voice", "google_gemini_live"];
+  const fs = ["aws_nova_sonic", "openai", "xai_grok_voice", "google_gemini_live", "polyai_dialog_rsn"];
   for (const f of fs) {
     const p = reverifyPlan(f);
     assert.ok(p.needs && p.probe && p.build, f);

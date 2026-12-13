@@ -1,7 +1,8 @@
 """Run live AC-09 conformance for one family and store the result bound to its current capability report.
 
 PYTHONPATH=src:tests .venv/bin/python scripts/run_ac09.py FAMILY   (credentials from .env; never printed)
-FAMILY is one of: openai, openai_live, aws_nova_sonic, xai_grok_voice, google_gemini_live, elevenlabs_agents.
+FAMILY is one of: openai, openai_live, aws_nova_sonic, xai_grok_voice, google_gemini_live, elevenlabs_agents,
+polyai_dialog_rsn.
 """
 import asyncio
 import importlib
@@ -17,7 +18,8 @@ from adapter_conformance import LiveConformance, run_conformance, write_result  
 from voice_harness.coverage import _load_reports  # noqa: E402
 
 MODULES = {**LiveConformance.MODULES, "openai_live": "voice_harness.adapters.openai_live",
-           "elevenlabs_agents": "voice_harness.adapters.elevenlabs_voice"}
+           "elevenlabs_agents": "voice_harness.adapters.elevenlabs_voice",
+           "polyai_dialog_rsn": "voice_harness.adapters.polyai_realtime"}
 
 
 def main(family):

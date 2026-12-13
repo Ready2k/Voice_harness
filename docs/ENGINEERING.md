@@ -139,7 +139,7 @@ speech tools, so live-run tests must not depend on them.
 1. **Probe first.** Run the probe to record only observed behaviour (auth, codecs, tool plumbing, transcripts,
    turn signalling, cancel and truncate, usage). Anything not exercised stays `Unknown`. Write the capability
    report; it expires after 7 days. Probes live in `scripts/probe/` (`openai_probe.mjs`, `nova_probe.mjs`, `xai_probe.py`,
-   `google_gemini_probe.py`, `elevenlabs_probe.py`, `openai_live_probe.py`) and each has a report builder invoked by
+   `google_gemini_probe.py`, `elevenlabs_probe.py`, `openai_live_probe.py`, `polyai_probe.py`) and each has a report builder invoked by
    `python -m voice_harness.probe from-<family>-observations`.
 2. **Adapter.** Implement `LiveAdapter` over the closed canonical events, preserving the original provider
    payload. Declare unsupported features rather than emulating them. Pin the versioned model name; never run
@@ -174,7 +174,25 @@ Notes: Nova needs a fresh AWS session (`./scripts/aws-session.sh <MFA>`, then `s
 failed attempts and build the report from a run that has the evidence. Rebuilding a report drops its operator terms
 attestation, so carry the existing one over (and say so in `limitations`) or re-give it; never invent one. A report with a
 failed-closed row or a failed AC-09 leaves the family unverified. Families: `openai`, `openai_live`, `aws_nova_sonic`,
-`xai_grok_voice`, `google_gemini_live`, `elevenlabs_agents`.
+`xai_grok_voice`, `google_gemini_live`, `elevenlabs_agents`, `polyai_dialog_rsn`.
+
+PolyAI: `polyai_probe.py` caps its own wall clock (`--max-seconds`, default 240), which bounds the connected-time charge, and
+prints the estimated spend. Its report builder has no `--attest`: the recorded operator attestation does not cover PolyAI's
+terms. The adapter declares `interrupt_truncate` supported on the strength of the probe's `truncate_after_barge_in` outcome: if a
+later probe does not show `acknowledged`, change that declaration before running AC-09. The model declines requests it reads as
+off-topic, so a missing tool call or a reply too short to interrupt may be the prompt and not the API: read the event log
+first. The report cites the third run of 13 December 2026 (10:43); the 10:40 and 10:41 runs lacked tool or interruption evidence
+for that reason and are kept beside it.
+
+## Connected-time pricing
+
+ElevenLabs and PolyAI bill connected time but report it in no event. The adapter times its own session and hands over
+`connected_seconds` at close; `cost_recorder.py` (`CONNECTED_TIME_NOTES`) records it as `estimated`, method
+`harness_measured_connected_seconds`, never as provider-reported. PolyAI is timed from WebSocket open to close, whichever side
+closes it. A session that fails during setup has no recorder yet, so its few connected seconds are not recorded. The tariff is
+in `artifacts/pricing/vendor-pricing-2026-12-13.json`, effective from that date: earlier PolyAI runs stay unpriced.
+PolyAI's audio tokens are priced at zero on billing evidence, not on its documentation: text tokens alone reproduce the
+dashboard's 9 December token charges, and the table note has the reconciliation.
 
 ## Adding a scenario or criterion
 
