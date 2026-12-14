@@ -20,7 +20,7 @@ VOICES = ("romanian", "french", "french_2", "eastern_european", "scottish_1", "s
 PROFILES = {f"bank_{voice}": voice for voice in VOICES}
 RATE = 24000
 # The manifest names every clip's hash, so it is pinned here: republishing the bank means changing this line too.
-MANIFEST_SHA256 = "a6f056ff542bd71c7d62b0d9b12f34aadfaa3d1b783d93d130b9ca01d42c7656"
+MANIFEST_SHA256 = "da020f2ae0fd141a077ad8b4b2cac3cbad6214cb2c444ed5d13c909b1c25f090"
 
 
 class ClipBankError(ValueError):
