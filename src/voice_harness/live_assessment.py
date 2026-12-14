@@ -287,9 +287,9 @@ class AdapterTurnDriver:
         self._fence = 0  # advanced on abandon/timeout: a worker started before it can never release
         self._dead_responses = set()  # provider item ids retired by interruption/timeout; never accepted again
         self._jobs = {}  # job_id -> AssessmentJob for responses whose assessment has not been committed
-        # id() of every provider audio chunk that reached a committed assessment. Meaningful only while the caller keeps
-        # those chunks alive (noise_replies does, for the whole call), which is who reads it.
-        self.assessed_chunks: set[int] = set()
+        # Every provider audio chunk that reached a committed assessment, by id(). The chunk itself is kept: a reply log
+        # lasts one turn, and a freed chunk's id() can be given to a later one, which would then look assessed.
+        self.assessed_chunks: dict[int, bytes] = {}
         self._job_chunks: dict = {}
         self._job_seq = 0
         self._asr_slots = threading.BoundedSemaphore(MAX_CONCURRENT_ASSESSMENTS)
@@ -363,7 +363,7 @@ class AdapterTurnDriver:
                 self._discard("PENDING_AUDIO_LIMIT_EXCEEDED")  # accounted from ingress, not at response end
             else:
                 self._pcm.append(pcm)
-                self._chunks.append(id(event.pcm))
+                self._chunks.append(event.pcm)
         elif kind == "interrupted":
             self._mark_dead(getattr(event, "item_id", None))
             self._reset()  # unreleased audio is never flushed; the buffer is dropped
@@ -505,7 +505,7 @@ class AdapterTurnDriver:
             outcome = {"approval": None, "strict_speech_approval": "superseded", "reason_codes": [str(error)]}
         else:
             if analysis.get("kind") == "checked":
-                self.assessed_chunks.update(self._job_chunks.pop(job.job_id, ()))
+                self.assessed_chunks.update((id(c), c) for c in self._job_chunks.pop(job.job_id, ()))
         outcome["facts_hash"] = job.facts_hash
         released = None
         if outcome["approval"]:

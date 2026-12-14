@@ -16,7 +16,7 @@ from voice_harness.asr import ScriptedAsr
 from voice_harness.bakeoff import run_task_completed
 from voice_harness.contracts import RunConfig
 from voice_harness.engine import Engine
-from voice_harness.live_assessment import IndependentAssessor
+from voice_harness.live_assessment import AdapterTurnDriver, IndependentAssessor
 from voice_harness.noise_replies import ReplyLog
 from voice_harness.storage import Database
 
@@ -74,6 +74,23 @@ class Discarded(unittest.TestCase):
     def test_without_a_transcriber_it_says_so(self):
         check = IndependentAssessor(None, None).check_discarded("run", [(24000, PCM)], {}, "unprompted-1")
         self.assertEqual(check["status"], "unavailable")
+
+
+class CheckedAudioIsRemembered(unittest.TestCase):
+    def test_the_driver_keeps_assessed_chunks_alive_so_a_later_chunk_cannot_pass_as_one(self):
+        # Each turn has its own reply log, so nothing else keeps a chunk once its turn is over, and a later
+        # chunk could be given the same id() and look assessed.
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        database = Database(os.environ.get("HARNESS_TEST_DATABASE_URL", str(Path(directory.name) / "t.sqlite")))
+        engine = Engine(database)
+        run = engine.create(RunConfig(scenario_id="happy-balance-clean-001",
+                                      provider_config_id="nova-sonic-live").model_dump())
+        driver = AdapterTurnDriver(engine, run, IndependentAssessor(engine, ScriptedAsr(queue=["Hello."])))
+        chunk = bytes(bytearray(PCM))  # its own object, not the shared constant
+        driver.feed(event("audio_out", "a", pcm=chunk, sample_rate=24000, ts_ms=1, turn_id="t"))
+        driver.feed(event("turn_end", "a", turn_id="t", ts_ms=2))
+        self.assertIs(driver.assessed_chunks.get(id(chunk)), chunk)
 
 
 class UnverifiedCaller(unittest.TestCase):

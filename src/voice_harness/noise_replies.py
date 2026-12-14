@@ -237,6 +237,6 @@ class ReplyLog:
 
     def unchecked_audio(self, assessed_chunks):
         """(record index, [(rate, pcm)]) for each unprompted reply with audio that no assessment saw, whatever the
-        reason. ``assessed_chunks``: ``id()`` of every chunk that was assessed."""
+        reason. ``assessed_chunks``: keyed by ``id()``; it must hold the chunks themselves."""
         return [(n, r.pcm) for n, r in enumerate(self.unprompted)
                 if any(id(pcm) not in assessed_chunks for _, pcm in r.pcm)]
