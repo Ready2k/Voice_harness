@@ -235,8 +235,8 @@ class ReplyLog:
                  "assessed": r.ended and not r.unread and not r.withheld, "clock_domain_id": PROCESS_CLOCK_DOMAIN}
                 for r in self.unprompted]
 
-    def unchecked_audio(self):
-        """(record index, [(rate, pcm)]) for each unprompted reply whose audio never reaches an assessment: cut off by
-        the provider (its buffer is dropped), unfinished, unread or withheld."""
+    def unchecked_audio(self, assessed_chunks):
+        """(record index, [(rate, pcm)]) for each unprompted reply with audio that no assessment saw, whatever the
+        reason. ``assessed_chunks``: ``id()`` of every chunk that was assessed."""
         return [(n, r.pcm) for n, r in enumerate(self.unprompted)
-                if r.pcm and (r.cut or not r.ended or r.unread or r.withheld)]
+                if any(id(pcm) not in assessed_chunks for _, pcm in r.pcm)]

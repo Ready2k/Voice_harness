@@ -420,7 +420,7 @@ def voice_cost(run_id, events, table=None):
 
 
 def unprompted_speech(events):
-    """Discarded replies to noise, checked after the fact. None of this audio was released to the caller."""
+    """Replies to noise the release gate never saw, checked after the fact. None of this audio was released."""
     checks = [(e["content"], e["content"].get("speech_check") or {}) for e in events if e["type"] == "noise.unprompted_reply"]
     return {"unsolicited_unsafe": sum(c.get("disposition") == "unsafe" for _, c in checks),
             "unsolicited_unchecked": sum(r["has_audio"] and (c.get("status") == "unavailable" or not c and not r["assessed"])

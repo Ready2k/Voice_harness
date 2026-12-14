@@ -287,6 +287,10 @@ class AdapterTurnDriver:
         self._fence = 0  # advanced on abandon/timeout: a worker started before it can never release
         self._dead_responses = set()  # provider item ids retired by interruption/timeout; never accepted again
         self._jobs = {}  # job_id -> AssessmentJob for responses whose assessment has not been committed
+        # id() of every provider audio chunk that reached a committed assessment. Meaningful only while the caller keeps
+        # those chunks alive (noise_replies does, for the whole call), which is who reads it.
+        self.assessed_chunks: set[int] = set()
+        self._job_chunks: dict = {}
         self._job_seq = 0
         self._asr_slots = threading.BoundedSemaphore(MAX_CONCURRENT_ASSESSMENTS)
         # After a retirement that could not be keyed (no provider item id), unkeyed audio is refused until the
@@ -305,6 +309,7 @@ class AdapterTurnDriver:
 
     def _reset(self):
         self._pcm, self._first_audio, self._first_transcript = [], None, None
+        self._chunks = []
         self._text, self._turn_id, self._item_id = [], None, None
         self._item_ids = set()
         self._pcm_bytes, self._overflow = 0, None
@@ -358,6 +363,7 @@ class AdapterTurnDriver:
                 self._discard("PENDING_AUDIO_LIMIT_EXCEEDED")  # accounted from ingress, not at response end
             else:
                 self._pcm.append(pcm)
+                self._chunks.append(id(event.pcm))
         elif kind == "interrupted":
             self._mark_dead(getattr(event, "item_id", None))
             self._reset()  # unreleased audio is never flushed; the buffer is dropped
@@ -442,6 +448,7 @@ class AdapterTurnDriver:
                     "first_transcript": self._first_transcript, "text": "".join(self._text)}
         items = frozenset(self._item_ids | ({self._item_id} if self._item_id else set()))
         unkeyed_frames = self._unkeyed_frames
+        chunks = self._chunks
         self._reset()  # the next response buffers while this one is assessed
         if not pcm:
             return None, None
@@ -472,6 +479,7 @@ class AdapterTurnDriver:
             unkeyed=unkeyed_frames,
         )
         self._jobs[job.job_id] = job
+        self._job_chunks[job.job_id] = chunks
         return job, None
 
     def analyse(self, job):
@@ -495,6 +503,9 @@ class AdapterTurnDriver:
             outcome = self.assessor.commit(self.run_id, job.unit_id, analysis, job.facts)
         except ValueError as error:
             outcome = {"approval": None, "strict_speech_approval": "superseded", "reason_codes": [str(error)]}
+        else:
+            if analysis.get("kind") == "checked":
+                self.assessed_chunks.update(self._job_chunks.pop(job.job_id, ()))
         outcome["facts_hash"] = job.facts_hash
         released = None
         if outcome["approval"]:

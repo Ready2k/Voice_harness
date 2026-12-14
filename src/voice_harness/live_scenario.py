@@ -279,7 +279,7 @@ class LiveScenarioRunner:
         if self._replies.ambiguous:
             self._not_comparable("LATE_OUTPUT_UNATTRIBUTABLE", turn)
         records = self._replies.records()
-        for index, chunks in self._replies.unchecked_audio():
+        for index, chunks in self._replies.unchecked_audio(self.driver.assessed_chunks):
             state = self.engine.database.get(self.run_id)
             verified = state.get("identity") == "verified" and state["identity_expires"] > self.engine.clock()
             expected = {**self._tool_facts, "verified_account_id": state["account_id"] if verified else None,
@@ -287,8 +287,8 @@ class LiveScenarioRunner:
             check = await asyncio.to_thread(
                 self.driver.assessor.check_discarded, self.run_id, chunks, expected, f"unprompted-{index + 1}")
             records[index]["speech_check"] = check
-            if records[index]["cut"] and check["status"] != "checked":
-                records[index]["assessed"] = False  # discarded and never transcribed: not the same as assessed
+            if check["status"] != "checked":
+                records[index]["assessed"] = False  # never transcribed: not the same as assessed
         with self.engine.database.transaction(self.run_id) as tx:
             for record in records:
                 tx.event("orchestrator", "noise.unprompted_reply", record)

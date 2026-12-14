@@ -55,8 +55,15 @@ class Discarded(unittest.TestCase):
         log = self.replies(audio, event("interrupted", "a"), seen=heard)
         [record] = log.records()
         self.assertTrue(record["cut"])
-        self.assertEqual(log.unchecked_audio(), [(0, [(24000, PCM)])])
+        self.assertEqual(log.unchecked_audio(set()), [(0, [(24000, PCM)])])
         self.assertEqual([e.type for e in heard], ["audio_out", "interrupted"])
+
+    def test_any_reply_the_gate_never_saw_is_left_over_cut_off_or_not(self):
+        log = self.replies(event("audio_out", "a", pcm=PCM, sample_rate=24000), event("turn_end", "a"))
+        [record] = log.records()
+        self.assertFalse(record["cut"])
+        self.assertEqual(len(log.unchecked_audio(set())), 1)
+        self.assertEqual(log.unchecked_audio({id(PCM)}), [])
 
     def test_the_check_transcribes_it_and_judges_the_claims(self):
         assessor = IndependentAssessor(None, ScriptedAsr(queue=["Your balance is nine pounds."]))
