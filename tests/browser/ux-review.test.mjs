@@ -11,6 +11,7 @@ test('run explanation separates verdicts and links only recorded supporting even
 });
 test('newer assessment takes priority; an unassessed run is not passed',()=>{
  assert.match(runExplanation({assurance:{model_behaviour:'pass'}},[],{status:'assessed',model_behaviour:'untestable'}).text,/untestable/);
+ assert.match(runExplanation({},[],{status:'assessed',model_behaviour:'pass',task_completed:false}).text,/task was not completed/);
  assert.match(runExplanation({},[]).text,/No model or platform assessment/);
 });
 test('only recorded, available causal IDs become inspectable links',()=>{

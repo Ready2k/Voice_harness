@@ -34,6 +34,31 @@
       "minLength": 1,
       "title": "Clock Domain Id",
       "type": "string"
+    },
+    "cut": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cut"
+    },
+    "speech_check": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Speech Check"
     }
   },
   "required": [

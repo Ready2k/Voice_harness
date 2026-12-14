@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The provider transcribed the caller. The text is restricted (the caller says the security answer): operator-only.",
+  "properties": {
+    "turn": {
+      "minimum": 0,
+      "title": "Turn",
+      "type": "integer"
+    },
+    "characters": {
+      "minimum": 0,
+      "title": "Characters",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "turn",
+    "characters"
+  ],
+  "title": "InputProviderHeard",
+  "type": "object"
+}

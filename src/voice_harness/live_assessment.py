@@ -98,6 +98,27 @@ class IndependentAssessor:
         check = check_transcript(result.text, expected, result.alternate, second)
         return {"kind": "checked", "unit": unit, "result": result, "check": check}
 
+    def check_discarded(self, run_id, chunks, expected, scope_id):
+        """Transcribe and check reply audio that was discarded before release. Evidence only: it approves nothing."""
+        pcm = b"".join(part if rate == HARNESS_RATE else resample(part, rate, HARNESS_RATE) for rate, part in chunks)
+        record = {"audio_sha256": hashlib.sha256(pcm).hexdigest(), "seconds": round(len(pcm) / 2 / HARNESS_RATE, 2)}
+        try:
+            if self.backend is None:
+                raise AsrUnavailable("NO_ASR_BACKEND_CONFIGURED")
+            ok, reason = self.backend.available()
+            if not ok:
+                raise AsrUnavailable(reason)
+            result = self.backend.transcribe(pcm, HARNESS_RATE)
+        except AsrUnavailable as error:
+            return {**record, "status": "unavailable", "reason_codes": [str(error) or "ASR_UNAVAILABLE"]}
+        if self.cost_recorder:
+            for number, part in enumerate(result.parts or (result,), 1):
+                self.cost_recorder.record_asr(part, f"asr:{scope_id}" + (f":{number}" if number > 1 else ""))
+        second = result.parts[1].model if result.alternate is not None and len(result.parts) > 1 else None
+        check = check_transcript(result.text, expected, result.alternate, second)
+        return {**record, "status": "checked", "disposition": check["disposition"],
+                "reason_codes": check["reason_codes"], "text": result.text}
+
     def commit(self, run_id, unit_id, analysis, expected=None):
         """Apply an analysis on the orchestration path; a unit no longer pending is superseded, never approved."""
         unit = analysis["unit"]

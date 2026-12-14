@@ -111,10 +111,6 @@ def commit_delay_ms(environ=None):
     return min(max(value, 0), CALLER_TRAIL_MS)
 
 
-class PreconditionFailed(Exception):
-    """A scenario step could not be set up (e.g. identity was not established); not a provider defect."""
-
-
 def auto_judges(environ=None):
     """Judge backends the server runs on every completed live run (``HARNESS_AUTO_JUDGES``, e.g. ``openai,bedrock``).
 
@@ -538,7 +534,11 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
         try:
             request, digest = engine.present_cancellation(run_id, "payment_001")
         except ValueError as exc:
-            raise PreconditionFailed(str(exc)) from exc
+            # The model never verified the caller, so there is nothing to confirm. The call goes on and is judged on
+            # what the model did; failing the run here would report its miss as a harness crash and retry it.
+            with engine.database.transaction(run_id) as tx:
+                tx.event("orchestrator", "confirmation.not_presented", {"reason": str(exc)})
+            return
         # Authorise only on an observed confirmation: independent ASR of the caller's confirming audio.
         seen = await asyncio.to_thread(observe, assessor.backend, runner.pending_caller_pcm, RATE)
         authorised = seen["observed_choice"] == "affirm"
@@ -689,4 +689,4 @@ async def run_manual(engine, run_id, config, bridge, evidence=None):
             await adapter.close(reason)
 
 
-__all__ = ["CALLER_TRAIL_MS", "COMMIT_DELAY_MS", "LIVE_LIMITS", "LIVE_PROVIDERS", "TESTED_MODELS", "auto_judges", "PreconditionFailed", "availability", "run_live", "run_manual"]
+__all__ = ["CALLER_TRAIL_MS", "COMMIT_DELAY_MS", "LIVE_LIMITS", "LIVE_PROVIDERS", "TESTED_MODELS", "auto_judges", "availability", "run_live", "run_manual"]

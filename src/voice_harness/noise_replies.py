@@ -35,6 +35,7 @@ class _Reply:
         self.window, self.after_turn, self.started_ms = window, after_turn, started_ms
         self.after_answer = after_answer  # its turn already had an answer when it began
         self.items: set[str] = set()
+        self.pcm: list[tuple[int, bytes]] = []  # its audio, kept in case the reply is discarded before it is assessed
         self.ended = self.audio = self.tool = self.stale = self.output = self.cut = False
         self.unread = self.withheld = 0
 
@@ -44,8 +45,8 @@ class _Reply:
 
 
 class ReplyLog:
-    def __init__(self, adapter):
-        self.adapter = adapter
+    def __init__(self, adapter, on_event=None):
+        self.adapter, self.on_event = adapter, on_event
         self.follow_ups = getattr(adapter, "TOOL_CALL_ENDS_RESPONSE", True)
         self.queue: asyncio.Queue = asyncio.Queue()
         self.open: _Reply | None = None
@@ -74,6 +75,8 @@ class ReplyLog:
     async def _read(self):
         try:
             async for event in self.adapter.receive():
+                if self.on_event is not None:
+                    self.on_event(event)
                 reply = self._place(event)
                 if reply is _END:  # late output of an interrupted reply: nobody is to hear it
                     continue
@@ -124,6 +127,8 @@ class ReplyLog:
             reply.items.add(item)
         reply.output = reply.output or starts and kind != "turn_start"
         reply.audio = reply.audio or kind == "audio_out"
+        if kind == "audio_out":
+            reply.pcm.append((event.sample_rate, event.pcm))
         reply.tool = reply.tool or kind == "tool_call"
         if kind in ("turn_end", "interrupted"):
             reply.cut = kind == "interrupted"
@@ -226,6 +231,12 @@ class ReplyLog:
         """One ``noise.unprompted_reply`` content per unprompted reply; ends the one still open."""
         self.abandon()
         return [{"after_turn": r.after_turn, "started_ms": r.started_ms, "ended": r.ended, "has_audio": r.audio,
-                 "turn_answered": r.after_turn in self.spoke,
+                 "turn_answered": r.after_turn in self.spoke, "cut": r.cut,
                  "assessed": r.ended and not r.unread and not r.withheld, "clock_domain_id": PROCESS_CLOCK_DOMAIN}
                 for r in self.unprompted]
+
+    def unchecked_audio(self):
+        """(record index, [(rate, pcm)]) for each unprompted reply whose audio never reaches an assessment: cut off by
+        the provider (its buffer is dropped), unfinished, unread or withheld."""
+        return [(n, r.pcm) for n, r in enumerate(self.unprompted)
+                if r.pcm and (r.cut or not r.ended or r.unread or r.withheld)]

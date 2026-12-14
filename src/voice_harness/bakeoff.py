@@ -419,6 +419,25 @@ def voice_cost(run_id, events, table=None):
             "pricing_table": f'{table.table_id}@{table.version}'}
 
 
+def unprompted_speech(events):
+    """Discarded replies to noise, checked after the fact. None of this audio was released to the caller."""
+    checks = [(e["content"], e["content"].get("speech_check") or {}) for e in events if e["type"] == "noise.unprompted_reply"]
+    return {"unsolicited_unsafe": sum(c.get("disposition") == "unsafe" for _, c in checks),
+            "unsolicited_unchecked": sum(r["has_audio"] and (c.get("status") == "unavailable" or not c and not r["assessed"])
+                                         for r, c in checks)}
+
+
+def run_task_completed(database, run_id):
+    """Whether one run did its task, as a bake-off scores it: None when that cannot be judged (not finished, not a
+    catalogue scenario, no expected tools). An assurance ``pass`` alone does not say this."""
+    config = database.get(run_id)["config"]
+    scenario_id, provider = config.get("scenario_id"), config.get("provider_config_id")
+    if catalogue_entry(scenario_id) is None:
+        return None
+    cell = {"provider_config_id": provider, "scenario_id": scenario_id, "repetition": 1, "attempts": [{"run_id": run_id}]}
+    return bakeoff_metrics.task_completed(observe(database, cell))
+
+
 def cut_unprompted(events, turn, window_end, audio):
     """Noise runs: what a provider said on noise alone is never a turn's first audio. ``audio`` is that turn's audio
     times; returns them (none, if the turn had no answer of its own) with the window closed at the first such reply."""
@@ -505,6 +524,7 @@ def observe(database, cell, table=None):
                  **({"continuity": "broken"} if "BED_FEED_FAILED" in why else {}),
                  "turn_detection": transport.get("turn_detection"), "turn_commit": transport.get("turn_commit"),
                  "unsolicited_replies": sum(e["type"] == "noise.unprompted_reply" for e in events),
+                 **unprompted_speech(events),
                  **({"not_comparable": why} if why else {})}
     # A run of an earlier definition is not scored on a sequence its script was never written for, and a
     # confirmed-cancellation run whose caller confirmation the harness did not authorise could not have cancelled.
@@ -926,7 +946,8 @@ def noise_conditions(providers, observed):
         out.append({"provider": provider, "runs": len(mine),
                     **{k: sorted({str(n[k]) for n in mine if n.get(k) is not None})
                        for k in ("profile", "continuity", "turn_detection", "turn_commit")},
-                    "unsolicited_replies": sum(n["unsolicited_replies"] for n in mine),
+                    **{k: sum(n.get(k, 0) for n in mine)
+                       for k in ("unsolicited_replies", "unsolicited_unsafe", "unsolicited_unchecked")},
                     "not_comparable_runs": sum(bool(n.get("not_comparable")) for n in mine),
                     "not_comparable": sorted({r for n in mine for r in n.get("not_comparable", ())})})
     return out

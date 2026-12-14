@@ -372,6 +372,7 @@ export function assuranceView(payload) {
     assessed: true,
     overall: payload.overall_assurance,
     reasons: payload.reason_codes ?? [],
+    task: payload.task_completed === true ? "completed" : payload.task_completed === false ? "not completed" : null,
     coverage: payload.judge_coverage ?? null,
     judges: (payload.judge_calibration ?? []).map((j) => j.judge_id + ": " + (j.status === "report_bound" ? "calibration report " + j.report_id + (j.approved ? " (approved)" : " (not approved, advisory only)") : "no calibration report (advisory only)")),
     criteria: Object.entries(payload.criteria ?? {})
@@ -506,6 +507,7 @@ export function renderRun(root, view, onCancel = null) {
   const assurance = el("div");
   if (a.assessed) {
     assurance.append(el("p", "", "Overall: " + a.overall + (a.coverage ? " (judge coverage: " + a.coverage + ")" : "") + (a.reasons.length ? " - " + a.reasons.join(", ") : "")));
+    if (a.task) assurance.append(el("p", "", "Task " + a.task + " (scored separately: a pass verdict does not mean the task was done)."));
     for (const j of a.judges) assurance.append(el("p", "muted", "Judge " + j));
     assurance.append(table(["Criterion", "Verdict", "Source", "Mandatory", "Track"], a.criteria.map((c) => [c.id, c.verdict, c.source, c.mandatory ? "yes" : "no", c.track])));
   } else {

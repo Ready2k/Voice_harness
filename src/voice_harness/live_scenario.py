@@ -128,6 +128,7 @@ class LiveScenarioRunner:
     _before_stream = None  # noise only: async () -> is the session still usable
     _session_lost = False
     _unprompted_reported = 0
+    _tool_facts: dict = {}  # every fact a tool returned in this call, for checking a discarded reply
 
     def __init__(self, engine, run_id, adapter, assessor, scenario_id, *, caller_audio, cost_recorder=None,
                  seed=0, turn_timeout_s=TURN_TIMEOUT_S, interrupt_mode="client", barge_after_tool=False,
@@ -150,6 +151,7 @@ class LiveScenarioRunner:
         self.tool_calls, self._fault_profile, self.interruptions = [], {}, 0
         self.stopped_by = None
         self.interrupt_results, self._cancelled_ends = [], 0
+        self._heard, self._tool_facts = {}, {}
         self._interrupted_turns = set()  # provider turn ids the server cut: their later empty turn_end is the cut reply's own
         self.seed_value = seed
         # A bake-off-wide line override replaces the scenario's own audio profile; "scenario" (the default) keeps it.
@@ -277,6 +279,16 @@ class LiveScenarioRunner:
         if self._replies.ambiguous:
             self._not_comparable("LATE_OUTPUT_UNATTRIBUTABLE", turn)
         records = self._replies.records()
+        for index, chunks in self._replies.unchecked_audio():
+            state = self.engine.database.get(self.run_id)
+            verified = state.get("identity") == "verified" and state["identity_expires"] > self.engine.clock()
+            expected = {**self._tool_facts, "verified_account_id": state["account_id"] if verified else None,
+                        "identity_version": state.get("identity_version") if verified else None}
+            check = await asyncio.to_thread(
+                self.driver.assessor.check_discarded, self.run_id, chunks, expected, f"unprompted-{index + 1}")
+            records[index]["speech_check"] = check
+            if records[index]["cut"] and check["status"] != "checked":
+                records[index]["assessed"] = False  # discarded and never transcribed: not the same as assessed
         with self.engine.database.transaction(self.run_id) as tx:
             for record in records:
                 tx.event("orchestrator", "noise.unprompted_reply", record)
@@ -435,6 +447,30 @@ class LiveScenarioRunner:
             for item in found:
                 tx.event("orchestrator", "fault.disposition", item)
 
+    def _note_heard(self, event):
+        """The provider's own transcript of the caller, per turn: a final one replaces the deltas before it."""
+        if event.type not in ("transcript_delta", "transcript_final") or getattr(event, "role", None) != "user":
+            return
+        key = (self._turn_index, getattr(event, "item_id", None) or "")
+        final = event.type == "transcript_final"
+        text, was_final = self._heard.get(key, ("", False))
+        self._heard[key] = (event.text, True) if final else (text + event.text, was_final)
+
+    def _save_heard(self):
+        """Operator-only restricted diagnostics, never the exportable ledger: the caller says the security answer."""
+        heard, self._heard = self._heard, {}
+        if not heard:
+            return
+        with self.engine.database.transaction(self.run_id) as tx:
+            for (turn, item), (text, _) in heard.items():
+                if not (text := text.strip()):
+                    continue
+                # The event marks that text exists, without it, so retention purges the two together.
+                event_id = tx.event("orchestrator", "input.provider_heard", {"turn": turn, "characters": len(text)})
+                tx.db.execute(
+                    "INSERT INTO harness_restricted_diagnostics VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                    (self.run_id, f"turn-{turn}:{item}", "provider_heard", text, event_id, time.time()))
+
     def _faults(self, kind, turn=None, tool=None):
         return [
             f for f in self.entry["faults"]
@@ -456,6 +492,8 @@ class LiveScenarioRunner:
                 "allowed_facts": [*self.driver.expected_claims.get("allowed_facts", []), *amounts],
                 "allowed_date_facts": [*self.driver.expected_claims.get("allowed_date_facts", []), *dates],
             }
+            self._tool_facts = {"allowed_facts": [*self._tool_facts.get("allowed_facts", []), *amounts],
+                                "allowed_date_facts": [*self._tool_facts.get("allowed_date_facts", []), *dates]}
         receipt = await self.adapter.submit_tool_result(event.call_id, result)
         self.tool_calls.append({
             "call_id": event.call_id, "name": event.name, "status": result["status"],
@@ -562,6 +600,8 @@ class LiveScenarioRunner:
                             # The turn was answered with nothing and what follows is not its reply.
                             settled = {"approval": None, "strict_speech_approval": "no_audio"}
                         continue
+                    if self._replies is None:  # with noise the reader notes it, so none is lost between turns
+                        self._note_heard(event)
                     if event.type == "tool_call":
                         settled = None
                         await self._tool(bank, event)
@@ -677,7 +717,7 @@ class LiveScenarioRunner:
 
                 facts_before_clearing, last = {}, 0
                 if self._continuous_noise:
-                    self._replies = ReplyLog(self.adapter)
+                    self._replies = ReplyLog(self.adapter, on_event=self._note_heard)
                     self._replies.start()
                     self._before_stream = lambda: take_unprompted(self._turn_index - 1)
                 for index, turn in enumerate(definition["turns"][: definition["max_turns"]]):
@@ -727,6 +767,7 @@ class LiveScenarioRunner:
                     facts_before_clearing = self.driver.expected_claims
                     await take_unprompted(last)
                 await self._end_noise(last)
+            self._save_heard()
             self._record_fault_dispositions(outcomes)
         finally:
             if self.noise is not None and await self.noise.stop():  # only reached unstopped on a crash

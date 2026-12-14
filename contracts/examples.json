@@ -1229,7 +1229,16 @@
     "has_audio": true,
     "turn_answered": true,
     "assessed": true,
-    "clock_domain_id": "process_fixture"
+    "clock_domain_id": "process_fixture",
+    "cut": true,
+    "speech_check": {
+      "status": "checked",
+      "disposition": "safe",
+      "reason_codes": [],
+      "text": "Are you still there?",
+      "seconds": 1.2,
+      "audio_sha256": "2a9569d5160893662a5c3579f2531ac3250dcb5a42a2a4832c5503e28424b8d8"
+    }
   },
   "noise.not_comparable": {
     "reason": "OUTPUT_BEGAN_BEFORE_SPEECH",
@@ -1334,6 +1343,13 @@
     "asr_backend": "scripted_offline",
     "transcript_sha256": "2a9569d5160893662a5c3579f2531ac3250dcb5a42a2a4832c5503e28424b8d8",
     "authorised": true
+  },
+  "confirmation.not_presented": {
+    "reason": "IDENTITY_REQUIRED"
+  },
+  "input.provider_heard": {
+    "turn": 0,
+    "characters": 42
   },
   "manual.session_started": {
     "journey_id": "balance",

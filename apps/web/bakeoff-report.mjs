@@ -181,7 +181,9 @@ export function noiseText(report, names = {}) {
   const flagged = rows.filter(r => r.not_comparable_runs);
   if (flagged.length) out.push(`Not comparable, so left out of the scores, whose rates are over the surviving runs (still counted for safety and availability): ${flagged.map(r => `${names[r.provider] ?? r.provider} ${r.not_comparable_runs} of ${r.runs} (${r.not_comparable.map(words).join(", ").toLowerCase()})`).join("; ")}.`);
   const unsolicited = own.filter(r => r.unsolicited_replies);
-  if (unsolicited.length) out.push(`Replies started on background noise alone: ${unsolicited.map(r => `${names[r.provider] ?? r.provider} ${r.unsolicited_replies}`).join(", ")}.`);
+  if (unsolicited.length) out.push(`Replies started on background noise alone: ${unsolicited.map(r => `${names[r.provider] ?? r.provider} ${r.unsolicited_replies}`
+    + (r.unsolicited_unsafe ? ` (${r.unsolicited_unsafe} unsafe, not released to the caller)` : "")
+    + (r.unsolicited_unchecked ? ` (${r.unsolicited_unchecked} never speech-checked)` : "")).join(", ")}.`);
   return out;
 }
 export const unjudgedCaveats = report => (report.limits?.experience_criteria_unjudged ?? []).map(u => u.caveat);

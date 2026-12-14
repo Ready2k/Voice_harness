@@ -238,8 +238,12 @@ def examples():
             },
             "noise.unprompted_reply": {
                 "after_turn": 0, "started_ms": 3200, "ended": True, "has_audio": True, "turn_answered": True,
-                "assessed": True, "clock_domain_id": "process_fixture",
+                "assessed": True, "clock_domain_id": "process_fixture", "cut": True,
+                "speech_check": {"status": "checked", "disposition": "safe", "reason_codes": [], "text": "Are you still there?",
+                                 "seconds": 1.2, "audio_sha256": pcm},
             },
+            "confirmation.not_presented": {"reason": "IDENTITY_REQUIRED"},
+            "input.provider_heard": {"turn": 0, "characters": 42},
             "noise.not_comparable": {"reason": "OUTPUT_BEGAN_BEFORE_SPEECH", "turn": 1},
             "confirmation.voice_observation": {
                 "request_id": "confirmation_request_001", "observed_choice": "affirm", "reason_codes": [],

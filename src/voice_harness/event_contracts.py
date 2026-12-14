@@ -720,6 +720,21 @@ class NoiseUnpromptedReply(Closed):
     turn_answered: bool
     assessed: bool
     clock_domain_id: Identifier
+    cut: bool | None = None  # cut off by the provider; None on runs recorded before this was stored
+    speech_check: Free | None = None  # reply audio that never reached an assessment, transcribed and checked afterwards
+
+
+class ConfirmationNotPresented(Closed):
+    """The confirmed-cancellation run could not hand over a confirmation: the model had not verified the caller."""
+
+    reason: Identifier
+
+
+class InputProviderHeard(Closed):
+    """The provider transcribed the caller. The text is restricted (the caller says the security answer): operator-only."""
+
+    turn: Count
+    characters: Count
 
 
 class NoiseNotComparable(Closed):
@@ -844,6 +859,8 @@ EVENT_CONTENT_CONTRACTS.update(
         "adapter.session_ready": AdapterSessionReady,
         "fault.disposition": FaultDisposition,
         "confirmation.voice_observation": ConfirmationVoiceObservation,
+        "confirmation.not_presented": ConfirmationNotPresented,
+        "input.provider_heard": InputProviderHeard,
     }
 )
 

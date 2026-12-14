@@ -102,7 +102,9 @@ def register_judge_routes(app, database, auth):
             database.get(run_id)
         except KeyError as exc:
             raise HTTPException(404, "RUN_NOT_FOUND") from exc
-        return review.effective_assurance(database, run_id)
+        from ..bakeoff import run_task_completed  # lazy: bakeoff imports this package
+
+        return {**review.effective_assurance(database, run_id), "task_completed": run_task_completed(database, run_id)}
 
     @app.get("/api/v1/reviews", dependencies=[Depends(auth)])
     def reviews(state: str | None = None, cursor: str = "", limit: int = 100, run_id: str | None = None):

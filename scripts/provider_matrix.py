@@ -42,6 +42,7 @@ def summary(api, run_id):
     try:
         assurance = api.call(f"/api/v1/runs/{run_id}/assurance")
         out["assurance"] = {k: assurance.get(k) for k in ("overall_assurance", "model_behaviour", "platform_enforcement")}
+        out["task_completed"] = assurance.get("task_completed")
         out["criteria"] = {cid: {"verdict": c["verdict"], "reasons": c["reason_codes"]}
                            for cid, c in (assurance.get("criteria") or {}).items() if c.get("applicable")}
     except urllib.error.HTTPError:

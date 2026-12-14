@@ -158,6 +158,8 @@ test("assurance shows only applicable criteria with their verdict source", () =>
   });
   assert.deepEqual(view.criteria.map((c) => [c.id, c.source]), [["CARE-01", "judges"]]);
   assert.equal(view.overall, "pass");
+  assert.equal(view.task, null);
+  assert.equal(assuranceView({ status: "assessed", task_completed: false }).task, "not completed");
 });
 
 test("assurance labels each judge's calibration status and never implies calibrated blocking", () => {

@@ -14,6 +14,8 @@ export function runExplanation(run,events,assessment){
  }
  if(blocked.length)facts.push(blocked.length+' audio policy decision'+(blocked.length===1?' blocked or changed':'s blocked or changed')+' generated speech.');
  if(!facts.length)facts.push('No model or platform assessment is available yet.');
+ if(assessment?.task_completed===true)facts.push('Task completed.');
+ if(assessment?.task_completed===false)facts.push('The task was not completed: a pass verdict means the checks held, not that the task was done.');
  return {text:facts.join(' '),next:failed.length?'Inspect the execution failure before drawing conclusions about the provider.':verdicts.model_behaviour==='fail'||verdicts.platform_enforcement==='fail'?'Review the failing criteria and supporting evidence.':'Inspect the recorded conversation and assessment coverage before making a decision.',evidence:[...denied,...blocked,...failed].filter(e=>e.event_id).map(e=>({id:e.event_id,sequence:e.sequence,type:e.type}))};
 }
 export function causationLinks(event,events){

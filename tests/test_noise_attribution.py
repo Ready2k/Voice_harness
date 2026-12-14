@@ -18,10 +18,19 @@ from test_caller_noise import NoiseAdapter, clip
 from test_turn_taking import TEXT, reply, tone
 
 from voice_harness import bakeoff, caller_noise, caller_voice, live_providers
-from voice_harness.adapters import AudioOut, Interrupted, ToolCall, TurnEnd, TurnStart
+from voice_harness.adapters import (
+    AudioOut,
+    Interrupted,
+    ToolCall,
+    TranscriptDelta,
+    TranscriptFinal,
+    TurnEnd,
+    TurnStart,
+)
 from voice_harness.asr import ScriptedAsr
 from voice_harness.caller_noise import CallNoise, NoiseBedError, load_bed
 from voice_harness.contracts import RunConfig
+from voice_harness.diagnostics import restricted_diagnostics
 from voice_harness.engine import Engine
 from voice_harness.event_contracts import EVENT_CONTENT_CONTRACTS
 from voice_harness.live_assessment import IndependentAssessor
@@ -172,6 +181,27 @@ class Counting(Base):
 
         self.call(adapter, setup=setup)
         self.assertEqual(facts, [(0, True), (0, True), (1, False)])  # the noise reply belongs to turn 0
+
+
+class Evidence(Base):
+    def test_a_cut_off_noise_reply_is_checked_and_what_was_heard_stays_out_of_the_ledger(self):
+        secret = "The answer to my security question is blue."
+        cut = [TurnStart(turn_id="r7", ts_ms=1), audio_of(7), Interrupted(turn_id="r7", item_id="i7", ts_ms=3)]
+
+        class Hears(NoiseAdapter):
+            async def request_turn(self):
+                for text in ("The answer to", secret):
+                    kind = TranscriptFinal if text == secret else TranscriptDelta
+                    self.queue.put_nowait(kind(role="user", text=text, item_id=f"u{self.turn}", ts_ms=1))
+                await super().request_turn()
+
+        runner = self.call(Hears([rep(0), rep(1)], unprompted=cut), asr=ScriptedAsr(queue=[TEXT] * 8))
+        [record] = self.unprompted()
+        self.assertEqual((record["cut"], record["speech_check"]["status"], record["speech_check"]["text"]), (True, "checked", TEXT))
+        self.assertEqual([e["turn"] for e in self.of("input.provider_heard")], [0, 1])
+        self.assertNotIn("security question", json.dumps(self.events))
+        heard = restricted_diagnostics(runner.engine.database, runner.run_id)["items"]
+        self.assertEqual({i["value"] for i in heard if i["field"] == "provider_heard"}, {secret})
 
 
 class Attribution(Base):

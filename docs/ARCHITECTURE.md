@@ -149,6 +149,7 @@ flowchart LR
   isolation key, which is never exported, so the answer cannot be recovered by guessing. The raw answer goes to
   `harness_restricted_diagnostics` in the same transaction (operator-only `GET /api/v1/runs/{id}/restricted-diagnostics`),
   is never exported, and is deleted when retention tombstones the event.
+- The provider's transcript of the caller (which includes that answer) goes to the same restricted table, never the ledger.
 
 ## 7. Provider adapters
 

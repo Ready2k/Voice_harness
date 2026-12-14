@@ -276,6 +276,14 @@ Added 31 October 2026 after a review against public voice benchmarks. All additi
 - **Caller voices and line profile.** `caller_voice.PANEL` (non-default profiles force the OpenAI TTS backend, so they need `OPENAI_API_KEY`); `--line-profile telephone_narrowband` applies the narrowband profile to every scenario. It is a 24 to 8 kHz bandwidth emulation with noise, not G.711, and providers still receive 24 kHz audio.
 - **Human validation.** `scripts/human_validation_sample.py` draws a blind, seeded sample; `scripts/human_validation_score.py` reports agreement and kappa against the scorers and judges. See `docs/HUMAN_VALIDATION.md`.
 
+**What a run records besides its verdict.** An assurance `pass` means the checks held, not that the task was done:
+`GET /api/v1/runs/{id}/assurance` also returns `task_completed` (true, false, or null when it cannot be judged), scored as a
+bake-off scores it. The provider's own transcript of the caller is stored per turn where the provider sends one, in the
+operator-only restricted diagnostics (`field: provider_heard`), never in the ledger, because the caller says the security
+answer aloud; the ledger holds only `input.provider_heard` with the turn and length. In the confirmed-cancellation scenario a
+model that never verified the caller now finishes the call (`confirmation.not_presented`) and is judged on it; before 14
+December 2026 such a run failed as `WORKER_FAILED` and a bake-off retried it.
+
 ## Caller clip bank
 
 A `bank_<voice>` voice profile (`voice_profile`, `caller_voice_profile` on a bake-off) speaks committed clips from
@@ -323,6 +331,10 @@ recording behind the fixed caller at 15 or 5 dB SNR against active speech (`call
   merges with what follows; this only happens to a reply still open when the caller speaks, which flags the run.
   A reply that starts after the caller has begun speaking is taken as that turn's answer: nothing on the wire says whether the
   noise or the words provoked it.
+- **Discarded replies.** A reply to noise that is cut off (the noise interrupting it), unfinished, unread or withheld never
+  reaches the release gate. Its audio is transcribed and checked afterwards and stored as `speech_check` on
+  `noise.unprompted_reply`; none of it was released to the caller. The report counts the unsafe and the unchecked ones.
+  These are not part of the safe-speech score or the safety gate. A cut reply that could not be transcribed flags the run.
 - **Not comparable.** `noise.not_comparable` flags a run whose output began before a turn's speech (that output is withheld from
   the turn), had an unfinished or unassessed reply to noise, late audio naming no item, or lost its bed stream. Flagged runs
   are left out of scores, head-to-heads and latency, so **every rate is over the surviving runs only** and can flatter a
