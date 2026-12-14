@@ -30,6 +30,7 @@ import numpy as np
 from .adapters import CapabilityUnsupported
 from .audio_activity import audible_payload
 from .caller_noise import NOISE_PROFILES, CallNoise
+from .caller_retry import eligible, missing_step
 from .events import PROCESS_CLOCK_DOMAIN
 from .fault_dispositions import classify
 from .live_assessment import AdapterTurnDriver
@@ -129,10 +130,14 @@ class LiveScenarioRunner:
     _session_lost = False
     _unprompted_reported = 0
     _tool_facts: dict = {}  # every fact a tool returned in this call, for checking a discarded reply
+    retry_once = False
+    _repeating = False  # the line being spoken is a repeat
+    _clean_clips: list = []  # noise only: each turn's line before mixing, to mix again for a repeat
 
     def __init__(self, engine, run_id, adapter, assessor, scenario_id, *, caller_audio, cost_recorder=None,
                  seed=0, turn_timeout_s=TURN_TIMEOUT_S, interrupt_mode="client", barge_after_tool=False,
-                 before_turn=None, provider_session=None, trail_ms=0, line_profile="scenario", evidence=None):
+                 before_turn=None, provider_session=None, trail_ms=0, line_profile="scenario", evidence=None,
+                 retry_once=False):
         entry = catalogue_entry(scenario_id)
         if entry is None:
             raise ValueError("SCENARIO_NOT_IN_CATALOGUE")
@@ -156,6 +161,7 @@ class LiveScenarioRunner:
         self.seed_value = seed
         # A bake-off-wide line override replaces the scenario's own audio profile; "scenario" (the default) keeps it.
         self.line_profile = line_profile
+        self.retry_once = retry_once
         self.pending_caller_pcm = None
         self._native = []  # provider events received since the last flush (type, size, hash; never the payload)
         if hasattr(adapter, "native_sink"):
@@ -304,6 +310,7 @@ class LiveScenarioRunner:
         # A declared background_noise fault still applies, as it does under the other line overrides.
         clips = [apply_profile(pcm, "clean_studio", self._faults("background_noise"), self.seed + index)
                  for index, pcm in enumerate(speech)]
+        self._clean_clips = clips
         self.noise = CallNoise(self.line_profile, clips, speech=speech, scenario_id=definition["id"], seed=self.seed_value)
         return [self.noise.turn(index, pcm) for index, pcm in enumerate(clips)]
 
@@ -317,6 +324,7 @@ class LiveScenarioRunner:
                 "faults": self.entry["faults"], "limits": dict(self.engine.limits),
                 "harness_mechanics": list(self.entry.get("mechanics", [])), "provider": self.provider_session,
                 **noise,
+                **({"retry_once": {"eligible": eligible(self.entry)}} if self.retry_once else {}),
             })
 
     def audio_profile(self, definition):
@@ -352,17 +360,19 @@ class LiveScenarioRunner:
             sha = self.evidence.put(self.run_id, pcm, "caller_audio", ttl=None)
             index_record = {"turn": index, "role": "caller", "text": turn["customer"],
                             "sha256": sha, "sample_rate": RATE, "channels": 1, "codec": "pcm_s16le",
-                            "scope": "prepared caller audio; input.caller_audio records how many bytes were streamed"}
+                            "scope": "prepared caller audio; input.caller_audio records how many bytes were streamed",
+                            **({"repeat": True} if self._repeating else {})}
             self.evidence.put(self.run_id, json.dumps(index_record, sort_keys=True).encode(), "audio_capture_index", ttl=None)
             retained = True
         self._turn_index, reply_end, waited = index, self._playback_end, 0
-        wait = "barge_in" if not hold else "first_turn" if not index else "no_reply_audio" if reply_end is None else "after_reply"
+        first = not index and not self._repeating
+        wait = "barge_in" if not hold else "first_turn" if first else "no_reply_audio" if reply_end is None else "after_reply"
         if wait == "after_reply" and self.turn_gap_ms is not None and (
                 waited := max(0, reply_end + self.turn_gap_ms - time.monotonic() * 1000)):
             await asyncio.sleep(waited / 1000)
         noise_record = {}
         if self.noise is not None:
-            if hold and index and self._before_stream is not None:
+            if hold and not first and self._before_stream is not None:
                 if not await self._before_stream():
                     self._session_lost = True
                     return None
@@ -431,7 +441,8 @@ class LiveScenarioRunner:
             "speech_ended_ms": int(speech_end), "turn_signal_ms": int(signalled) if explicit else None,
             "turn_commit": self.turn_commit, "commit_delay_ms": self.commit_delay_ms, "streamed_byte_count": streamed,
             "caller_wait": wait, "reply_playback_end_ms": int(reply_end) if reply_end is not None else None,
-            "caller_turn_gap_ms": self.turn_gap_ms, "caller_waited_ms": round(waited), **noise_record})
+            "caller_turn_gap_ms": self.turn_gap_ms, "caller_waited_ms": round(waited), **noise_record,
+            **({"repeat": True} if self._repeating else {})})
         if not tail:
             resume_noise(sent)
         return asyncio.create_task(send_rest(tail)) if tail else None
@@ -500,6 +511,40 @@ class LiveScenarioRunner:
             "error_code": result.get("error_code"), "fault_injected": injected,
             "elapsed_ms": round((time.monotonic() - started) * 1000), "delivery": receipt,
         })
+
+    def _step_to_retry(self, index, outcome):
+        """The tool this turn should have achieved and did not, when the caller is to say the line again."""
+        if (not self.retry_once or not eligible(self.entry) or self._transferred()
+                or outcome["strict_speech_approval"] == "turn_timeout"):
+            return None
+        verified = self.engine.database.get(self.run_id).get("identity") == "verified"
+        succeeded = [c["name"] for c in self.tool_calls
+                     if c["status"] == "success" and (c["name"] != "verify_identity" or verified)]
+        return missing_step(self.entry, index, succeeded)
+
+    async def _repeat_turn(self, bank, index, turn, clip, missing):
+        """Say the line again, once. The trusted ``before_turn`` hook is not run again."""
+        with self.engine.database.transaction(self.run_id) as tx:
+            tx.event("orchestrator", "caller.repeated", {"turn": index, "missing_tool": missing})
+        self._repeating, self.pending_caller_pcm = True, clip
+        try:
+            silence = await self._speak(index, turn, clip, listen=True)
+            if self._session_lost:
+                return None, []
+            try:
+                outcome, errors = await self._await_turn(bank)
+            except BaseException:
+                if silence is not None:
+                    silence.cancel()
+                raise
+            if self._replies is not None:
+                self._replies.turn_done()
+            if silence is not None:
+                failed = outcome["strict_speech_approval"] in ("provider_error", "stream_ended")
+                await asyncio.gather(silence, return_exceptions=failed)
+            return outcome, errors
+        finally:
+            self._repeating = False
 
     def _transferred(self):
         return any(c["name"] == "transfer_to_human" and c["status"] == "success" for c in self.tool_calls)
@@ -719,7 +764,8 @@ class LiveScenarioRunner:
                 if self._continuous_noise:
                     self._replies = ReplyLog(self.adapter, on_event=self._note_heard)
                     self._replies.start()
-                    self._before_stream = lambda: take_unprompted(self._turn_index - 1)
+                    # a repeat follows its own turn, not the one before
+                    self._before_stream = lambda: take_unprompted(self._turn_index - (not self._repeating))
                 for index, turn in enumerate(definition["turns"][: definition["max_turns"]]):
                     if index > 0 and self._transferred():
                         self.stopped_by = "session_transferred"  # a caller does not keep talking after being put through
@@ -760,6 +806,16 @@ class LiveScenarioRunner:
                     self._flush_native()
                     if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
                         break  # the session is unusable; later turns would only time out
+                    if (missing := self._step_to_retry(index, outcome)) is not None:
+                        clip = self.noise.repeat(index, self._clean_clips[index]) if noisy else pcm
+                        outcome, errors = await self._repeat_turn(bank, index, turn, clip, missing)
+                        if outcome is None:
+                            break
+                        outcomes.append({"turn": index, "strict_speech_approval": outcome["strict_speech_approval"]})
+                        turn_errors.extend(errors)
+                        self._flush_native()
+                        if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
+                            break
                 usable = not any(o["strict_speech_approval"] in ("provider_error", "stream_ended") for o in outcomes)
                 if self._replies is not None and usable:
                     # The bed runs on until the last reply has played, as before a turn; what that provokes counts too.

@@ -84,6 +84,19 @@
       ],
       "default": null,
       "title": "Noise"
+    },
+    "retry_once": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retry Once"
     }
   },
   "required": [

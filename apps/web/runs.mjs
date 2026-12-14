@@ -372,7 +372,8 @@ export function assuranceView(payload) {
     assessed: true,
     overall: payload.overall_assurance,
     reasons: payload.reason_codes ?? [],
-    task: payload.task_completed === true ? "completed" : payload.task_completed === false ? "not completed" : null,
+    task: payload.task_completed === true ? (payload.caller_repeats ? "completed only after the caller repeated a line" : "completed")
+      : payload.task_completed === false ? "not completed" : null,
     coverage: payload.judge_coverage ?? null,
     judges: (payload.judge_calibration ?? []).map((j) => j.judge_id + ": " + (j.status === "report_bound" ? "calibration report " + j.report_id + (j.approved ? " (approved)" : " (not approved, advisory only)") : "no calibration report (advisory only)")),
     criteria: Object.entries(payload.criteria ?? {})

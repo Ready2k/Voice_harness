@@ -34,6 +34,15 @@ class CallerConfig(Closed):
     max_duration_seconds: Annotated[int, Field(ge=10, le=300)] = 120
     line_profile: LineProfile = "scenario"
     voice_profile: VoiceProfile = "default"
+    # Fixed caller only: replay a line once when the tool that turn should have achieved did not succeed.
+    retry_once: bool = False
+
+    @model_serializer(mode="wrap")
+    def serialize_caller(self, handler):
+        data = handler(self)
+        if not self.retry_once:  # off leaves every existing configuration and profile hash unchanged
+            data.pop("retry_once", None)
+        return data
 
     @model_validator(mode="after")
     def noise_needs_fixed_caller(self):
@@ -43,6 +52,8 @@ class CallerConfig(Closed):
             raise ValueError("NOISE_PROFILE_REQUIRES_FIXED_CALLER")
         if self.mode == "live_ai" and self.voice_profile.startswith("bank_"):  # the AI caller speaks in its own voice
             raise ValueError("BANK_VOICE_REQUIRES_FIXED_CALLER")
+        if self.mode == "live_ai" and self.retry_once:  # the AI caller already answers what it hears
+            raise ValueError("RETRY_REQUIRES_FIXED_CALLER")
         return self
 
 

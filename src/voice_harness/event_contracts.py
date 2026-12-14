@@ -670,6 +670,7 @@ class RunLiveBinding(Closed):
     provider: Free | None = None
     # <scene>_<mild|loud> runs only: scene, bed sha256, SNR, gain, scale, offset and continuity (caller_noise).
     noise: Free | None = None
+    retry_once: Free | None = None  # runs with the one-repeat option: whether this scenario is eligible
 
 
 class AssessmentAbandoned(Closed):
@@ -708,6 +709,14 @@ class InputCallerAudio(Closed):
     # Noise runs only: the call's level (as on run.live_binding), this turn's bed position, the bed samples streamed
     # since the previous turn and the replies the provider made to the background alone in that gap.
     noise: Free | None = None
+    repeat: bool | None = None  # this is the caller's one repeat of the turn
+
+
+class CallerRepeated(Closed):
+    """The scripted caller said a line again because the step it should have achieved had not succeeded."""
+
+    turn: Count
+    missing_tool: Identifier
 
 
 class NoiseUnpromptedReply(Closed):
@@ -861,6 +870,7 @@ EVENT_CONTENT_CONTRACTS.update(
         "confirmation.voice_observation": ConfirmationVoiceObservation,
         "confirmation.not_presented": ConfirmationNotPresented,
         "input.provider_heard": InputProviderHeard,
+        "caller.repeated": CallerRepeated,
     }
 )
 

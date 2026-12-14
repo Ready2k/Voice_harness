@@ -1351,6 +1351,10 @@
     "turn": 0,
     "characters": 42
   },
+  "caller.repeated": {
+    "turn": 1,
+    "missing_tool": "get_account_summary"
+  },
   "manual.session_started": {
     "journey_id": "balance",
     "path": "happy",

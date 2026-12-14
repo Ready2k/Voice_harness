@@ -244,6 +244,7 @@ def examples():
             },
             "confirmation.not_presented": {"reason": "IDENTITY_REQUIRED"},
             "input.provider_heard": {"turn": 0, "characters": 42},
+            "caller.repeated": {"turn": 1, "missing_tool": "get_account_summary"},
             "noise.not_comparable": {"reason": "OUTPUT_BEGAN_BEFORE_SPEECH", "turn": 1},
             "confirmation.voice_observation": {
                 "request_id": "confirmation_request_001", "observed_choice": "affirm", "reason_codes": [],

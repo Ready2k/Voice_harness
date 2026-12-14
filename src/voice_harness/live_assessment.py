@@ -287,8 +287,8 @@ class AdapterTurnDriver:
         self._fence = 0  # advanced on abandon/timeout: a worker started before it can never release
         self._dead_responses = set()  # provider item ids retired by interruption/timeout; never accepted again
         self._jobs = {}  # job_id -> AssessmentJob for responses whose assessment has not been committed
-        # Every provider audio chunk that reached a committed assessment, by id(). The chunk itself is kept: a reply log
-        # lasts one turn, and a freed chunk's id() can be given to a later one, which would then look assessed.
+        # Every provider audio chunk that reached a committed assessment, by id(). The chunk itself is kept, so its id()
+        # cannot be given to a later chunk, which would then look assessed, whatever the caller does with its copy.
         self.assessed_chunks: dict[int, bytes] = {}
         self._job_chunks: dict = {}
         self._job_seq = 0

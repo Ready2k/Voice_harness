@@ -180,6 +180,7 @@ class ReplyLog:
                 if reply is self.open and reply.window is not None:
                     reply.window = None
         self._window = self._turn = turn
+        self.answered.discard(turn)  # a repeated line opens its turn again
         return early, partly_read
 
     def turn_done(self):

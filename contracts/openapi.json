@@ -4063,6 +4063,11 @@
             ],
             "title": "Voice Profile",
             "default": "default"
+          },
+          "retry_once": {
+            "type": "boolean",
+            "title": "Retry Once",
+            "default": false
           }
         },
         "additionalProperties": false,

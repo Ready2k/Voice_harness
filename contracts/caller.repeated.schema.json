@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The scripted caller said a line again because the step it should have achieved had not succeeded.",
+  "properties": {
+    "turn": {
+      "minimum": 0,
+      "title": "Turn",
+      "type": "integer"
+    },
+    "missing_tool": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Missing Tool",
+      "type": "string"
+    }
+  },
+  "required": [
+    "turn",
+    "missing_tool"
+  ],
+  "title": "CallerRepeated",
+  "type": "object"
+}

@@ -194,6 +194,18 @@
       ],
       "default": null,
       "title": "Noise"
+    },
+    "repeat": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Repeat"
     }
   },
   "required": [

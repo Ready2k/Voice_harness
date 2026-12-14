@@ -78,8 +78,7 @@ class Discarded(unittest.TestCase):
 
 class CheckedAudioIsRemembered(unittest.TestCase):
     def test_the_driver_keeps_assessed_chunks_alive_so_a_later_chunk_cannot_pass_as_one(self):
-        # Each turn has its own reply log, so nothing else keeps a chunk once its turn is over, and a later
-        # chunk could be given the same id() and look assessed.
+        # An id() is only unique while its object lives; the driver must not depend on someone else holding it.
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         database = Database(os.environ.get("HARNESS_TEST_DATABASE_URL", str(Path(directory.name) / "t.sqlite")))

@@ -560,7 +560,7 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
         caller_audio=lambda text: synth_caller_pcm(text, trail_ms=CALLER_TRAIL_MS, environ=voice_env,
                                                    trim_tail=os.environ.get("HARNESS_NATIVE_VAD") == "1"), before_turn=before_turn, seed=seed,
         provider_session=metadata, cost_recorder=recorder, trail_ms=CALLER_TRAIL_MS,
-        line_profile=caller["line_profile"], evidence=evidence)
+        line_profile=caller["line_profile"], evidence=evidence, retry_once=caller.get("retry_once", False))
     reason = "done"
     try:
         return await runner.run()

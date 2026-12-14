@@ -90,6 +90,7 @@ class CallNoise:
         self.offset = int.from_bytes(hashlib.sha256(f"{scenario_id}:{seed}".encode()).digest()[:4], "big") % length
         self.positions = [self.offset + sum(len(c) // 2 for c in clips[:i]) for i in range(len(clips))]
         self.scale = exact_headroom_scale(clips, self.bed, self.gain, self.positions)
+        self._clips = clips
         self.onsets = [_onset(clip) for clip in speech or clips]  # byte offset where each turn's speech starts
         self._level = bed_segment(self.bed, 0, length, self.gain * self.scale)  # the whole bed at call level, once
         self._task: asyncio.Task | None = None
@@ -104,6 +105,14 @@ class CallNoise:
 
     def turn(self, index: int, clip: bytes) -> bytes:
         return mix_at_gain(clip, self.bed, self.gain, self.positions[index], scale=self.scale)
+
+    def repeat(self, index: int, clip: bytes) -> bytes:
+        """The same line again over a later stretch of the bed; turn ``index`` is at that position from now on."""
+        self.positions[index] += sum(len(c) // 2 for c in self._clips)
+        try:
+            return self.turn(index, clip)
+        except ValueError:  # this stretch is louder than the level allowed for: turn the whole mix down instead
+            return mix_at_gain(clip, self.bed, self.gain, self.positions[index])
 
     def segment(self, position: int, length: int) -> bytes:
         """``length`` samples of the looping bed from ``position`` at this call's level."""

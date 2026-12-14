@@ -348,6 +348,18 @@ recording behind the fixed caller at 15 or 5 dB SNR against active speech (`call
 - **Evidence.** `run.live_binding.noise` and `input.caller_audio.noise` hold scene, bed sha256, SNR, gain, scale, offset,
   position and continuity; the report states the turn-control mode per provider. A missing or altered bed fails the run
   before a provider session opens. Gap audio is not retained; it follows from the bed and those values.
+
+**Repeat once (`caller.retry_once`).** The scripted caller cannot hear the agent, so by default it says its next line
+whatever the reply was. With `"caller": {"retry_once": true}` on a run, a line whose step did not happen (the tool due at
+that turn did not succeed, or the caller is still unverified) is said once more, in the same voice over a later stretch of
+the noise bed. It is off by default and not offered on bake-offs, so their results stay comparable.
+
+- Each tool is due at its turn; the last one at the last turn, so a scripted follow-up gets its chance first.
+- Only the happy, confirmed-cancel and self-correction journeys use it; others expect a refusal or failed verification,
+  or contain turns that are not requests. `run.live_binding.retry_once.eligible` records which.
+- The ledger records `caller.repeated` and marks the `input.caller_audio` with `repeat`. The assurance route returns
+  `caller_repeats` beside `task_completed`, so a task done first time (0) is told apart from one done after a repeat.
+- It does not see a step that succeeded with the wrong content.
 - **Limits.** GPT-Live keeps a reply open for 2.5 s after audible caller audio, so noise in a clip's trailing silence can delay
   its turn end (not its first audio). Provider input usage includes the streamed bed, so costs are not comparable between modes.
 
