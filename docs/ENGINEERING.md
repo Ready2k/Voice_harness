@@ -355,6 +355,8 @@ that turn did not succeed, or the caller is still unverified) is said once more,
 the noise bed. It is off by default and not offered on bake-offs, so their results stay comparable.
 
 - Each tool is due at its turn; the last one at the last turn, so a scripted follow-up gets its chance first.
+- Before repeating, the caller lets the reply play out and waits 3 s for the agent to carry on. A pause mid-line can
+  start a reply the provider drops, with the real one still coming; what arrives in that wait answers the line.
 - Only the happy, confirmed-cancel and self-correction journeys use it; others expect a refusal or failed verification,
   or contain turns that are not requests. `run.live_binding.retry_once.eligible` records which.
 - The ledger records `caller.repeated` and marks the `input.caller_audio` with `repeat`. The assurance route returns

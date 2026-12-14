@@ -61,7 +61,8 @@ class SlowAsr(ScriptedAsr):
 
 
 class Base(unittest.TestCase):
-    def call(self, adapter, *, asr=None, lead_ms=0, timeout=5, commit="provider_vad", setup=None):
+    def call(self, adapter, *, asr=None, lead_ms=0, timeout=5, commit="provider_vad", setup=None,
+             line_profile="driving_loud"):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         database = Database(str(Path(directory.name) / "t.sqlite"))
@@ -70,7 +71,7 @@ class Base(unittest.TestCase):
         caller = bytes(48 * lead_ms) + clip()
         runner = LiveScenarioRunner(
             engine, run_id, adapter, IndependentAssessor(engine, asr or ScriptedAsr(queue=[TEXT] * 40)), SCENARIO,
-            caller_audio=lambda text: caller, turn_timeout_s=timeout, trail_ms=100, line_profile="driving_loud",
+            caller_audio=lambda text: caller, turn_timeout_s=timeout, trail_ms=100, line_profile=line_profile,
             provider_session={"harness_transport": {"turn_commit": commit, "caller_turn_gap_ms": 50}})
         if setup:
             setup(runner)

@@ -183,6 +183,16 @@ class ReplyLog:
         self.answered.discard(turn)  # a repeated line opens its turn again
         return early, partly_read
 
+    def reopen(self, turn):
+        """The caller is still waiting on ``turn``: what has begun unread, or begins now, is that turn's answer."""
+        self._window = turn
+        self.answered.discard(turn)
+        for reply in self._replies:
+            if not reply.stale and (reply.unread or reply is self.open):
+                reply.window, reply.after_answer = turn, False
+                if reply in self.unprompted:
+                    self.unprompted.remove(reply)
+
     def turn_done(self):
         self._window = None
 

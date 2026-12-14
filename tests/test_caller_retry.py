@@ -84,6 +84,34 @@ class Calls(Base):
         self.assertEqual(self.of("caller.repeated"), [])
 
 
+class PausedMidLine(NoiseAdapter):
+    """Turn 1's first reply answers only half the line; the lookup for the whole line follows a moment later."""
+
+    async def request_turn(self):
+        split = self.turn == 1
+        await super().request_turn()
+        if split:
+            async def rest():
+                await asyncio.sleep(0.4)
+                for event in with_tool(LOOKUP, 9):
+                    self.queue.put_nowait(event)
+
+            self.rest = asyncio.create_task(rest())
+
+
+class StillWorking(Base):
+    def test_a_lookup_that_arrives_just_after_the_reply_is_waited_for_not_repeated(self):
+        for line_profile in ("driving_loud", "scenario"):
+            with self.subTest(line_profile):
+                adapter = PausedMidLine([with_tool(VERIFY, 0), rep(1), rep(2)])
+                self.call(adapter, line_profile=line_profile, setup=lambda runner: setattr(runner, "retry_once", True))
+                self.assertEqual(self.of("caller.repeated"), [])
+                self.assertEqual([t["name"] for t in self.summary["tool_calls"]],
+                                 ["verify_identity", "get_account_summary"])
+                if line_profile != "scenario":
+                    self.assertEqual(self.unprompted(), [])  # the late reply answers the line, not the noise
+
+
 class LaunchedRun(unittest.TestCase):
     def test_the_run_option_reaches_the_caller_on_a_quiet_line(self):
         scenario, provider = "happy-balance-clean-001", "nova-sonic-live"

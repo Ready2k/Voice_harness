@@ -42,6 +42,10 @@ from .scenario_catalogue import AUDIO_PROFILES, catalogue_entry
 CHUNK_MS = 20
 RATE = 24000
 TURN_TIMEOUT_S = 45.0
+# Before a line is repeated: how long the agent has, once its audio has played, to carry on. A pause inside the line can
+# start a reply the provider drops, with the real one (a tool call, often) still to come.
+RETRY_GRACE_S = 3.0
+RETRY_MAX_LATE_REPLIES = 3
 # Replies are held for whole-response assessment, so none of an interrupted reply was ever played.
 PLAYED_MS_WHILE_HELD = 0
 NATIVE_FLUSH_EVERY = 100
@@ -133,6 +137,7 @@ class LiveScenarioRunner:
     retry_once = False
     _repeating = False  # the line being spoken is a repeat
     _clean_clips: list = []  # noise only: each turn's line before mixing, to mix again for a repeat
+    _held: list = []  # an event peeked at while waiting on a quiet line, not yet read
 
     def __init__(self, engine, run_id, adapter, assessor, scenario_id, *, caller_audio, cost_recorder=None,
                  seed=0, turn_timeout_s=TURN_TIMEOUT_S, interrupt_mode="client", barge_after_tool=False,
@@ -259,7 +264,18 @@ class LiveScenarioRunner:
         await self.adapter.send_audio(part, {"sample_count": len(part) // 2, "sample_rate": RATE, "background": True})
 
     def _events(self):
-        return (self._replies or self.adapter).receive().__aiter__()
+        source = (self._replies or self.adapter).receive()
+        if not self._held:
+            return source.__aiter__()
+        held, self._held = self._held, []
+
+        async def replay():
+            for event in held:
+                yield event
+            async for event in source:
+                yield event
+
+        return replay()
 
     def _not_comparable(self, reason, turn):
         """This run cannot be compared with others: recorded, never guessed around."""
@@ -521,6 +537,28 @@ class LiveScenarioRunner:
         succeeded = [c["name"] for c in self.tool_calls
                      if c["status"] == "success" and (c["name"] != "verify_identity" or verified)]
         return missing_step(self.entry, index, succeeded)
+
+    async def _late_reply(self, bank, index):
+        """Wait for the agent to carry on before judging the step. Returns (outcome, errors) of what it said, or None
+        when it stayed quiet."""
+        await self._play_out()
+        if self._replies is not None:
+            self._replies.reopen(index)  # what comes now answers the line: it is not a reply to the noise
+            deadline = time.monotonic() + RETRY_GRACE_S
+            while not self._replies.pending():
+                if time.monotonic() >= deadline:
+                    self._replies.turn_done()
+                    return None
+                await asyncio.sleep(0.05)
+        else:
+            try:
+                self._held = [await asyncio.wait_for(self._events().__anext__(), RETRY_GRACE_S)]
+            except (TimeoutError, StopAsyncIteration):
+                return None
+        result = await self._await_turn(bank, silent_ok=True)
+        if self._replies is not None:
+            self._replies.turn_done()
+        return result
 
     async def _repeat_turn(self, bank, index, turn, clip, missing):
         """Say the line again, once. The trusted ``before_turn`` hook is not run again."""
@@ -806,7 +844,18 @@ class LiveScenarioRunner:
                     self._flush_native()
                     if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
                         break  # the session is unusable; later turns would only time out
-                    if (missing := self._step_to_retry(index, outcome)) is not None:
+                    missing = self._step_to_retry(index, outcome)
+                    for _ in range(RETRY_MAX_LATE_REPLIES):
+                        if missing is None or (late := await self._late_reply(bank, index)) is None:
+                            break
+                        outcome, errors = late
+                        outcomes.append({"turn": index, "strict_speech_approval": outcome["strict_speech_approval"]})
+                        turn_errors.extend(errors)
+                        self._flush_native()
+                        missing = self._step_to_retry(index, outcome)
+                    if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
+                        break
+                    if missing is not None:
                         clip = self.noise.repeat(index, self._clean_clips[index]) if noisy else pcm
                         outcome, errors = await self._repeat_turn(bank, index, turn, clip, missing)
                         if outcome is None:
