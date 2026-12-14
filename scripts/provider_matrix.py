@@ -109,6 +109,9 @@ def main():
                 cell = summary(api, key)
                 results["cells"][f"{scenario}|{provider}"] = {**cell, "scenario_id": scenario, "provider": provider}
                 out_path.write_text(json.dumps(results, indent=1))
+                if cell.get("failure") == "ASR_ACCESS_REFUSED" and todo:
+                    print(f"STOPPING: transcription refused (credit or rate limit); {len(todo)} runs not started", flush=True)
+                    todo = []
                 done = sum(c.get("state") in TERMINAL for c in results["cells"].values())
                 print(f"[{int(time.time() - started)}s] {done} done · {provider} {scenario}: {state} "
                       f"{(cell.get('assurance') or {}).get('overall_assurance')}", flush=True)

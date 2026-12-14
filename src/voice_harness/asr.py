@@ -15,6 +15,7 @@ import io
 import os
 import re
 import threading
+import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -229,6 +230,35 @@ def select_backend(environ=None, client=None) -> AsrBackend | None:
             backend = DualAsr(backend, OpenAITranscriptionAsr(environ, client, model=environ[SECOND_MODEL_ENV]))
         return backend if backend.available()[0] else None
     return None
+
+
+# The transcription account refusing the request (no credit, rate limit, bad key): every later reply goes unchecked.
+ACCESS_REFUSALS = frozenset(f"ASR_HTTP_{code}" for code in (401, 402, 403, 429))
+ACCESS_RETRY_S = 2.0  # one more try before giving up: a burst limit passes, an empty account does not
+
+
+def require_access(backend: AsrBackend | None, pause_s: float | None = None) -> None:
+    """Before a paid provider session: transcribe half a second of silence, and stop if the account refuses. Other
+    faults pass, and are recorded reply by reply as before."""
+    if backend is None or not backend.live:
+        return
+    for attempt in (1, 2):
+        try:
+            backend.transcribe(bytes(24000), 24000)
+            return
+        except AsrUnavailable as error:
+            if str(error) not in ACCESS_REFUSALS:
+                return
+            if attempt == 1:
+                time.sleep(ACCESS_RETRY_S if pause_s is None else pause_s)
+    raise ValueError("ASR_ACCESS_REFUSED")
+
+
+def access_refused(events) -> bool:
+    """Did any transcription in this run's ledger get refused?"""
+    return any(ACCESS_REFUSALS & {*(e["content"].get("reason_codes") or ()),
+                                   *((e["content"].get("speech_check") or {}).get("reason_codes") or ())}
+               for e in events)
 
 
 def strict_speech_status(backend: AsrBackend | None) -> dict:

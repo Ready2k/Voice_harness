@@ -349,6 +349,12 @@ recording behind the fixed caller at 15 or 5 dB SNR against active speech (`call
   position and continuity; the report states the turn-control mode per provider. A missing or altered bed fails the run
   before a provider session opens. Gap audio is not retained; it follows from the bed and those values.
 
+**Transcription refused.** A live run first transcribes half a second of silence. If the account refuses it (401, 402,
+403 or 429, tried twice) no provider session is opened and the run fails with `ASR_ACCESS_REFUSED`; a run in which a
+reply's transcription is refused mid-call fails the same way. A bake-off pauses on it and `provider_matrix.py` stops
+launching. The security answer is compared without case or closing punctuation, so runs before this change that sent
+`Blue` were scored as failed verification.
+
 **Repeat once (`caller.retry_once`).** The scripted caller cannot hear the agent, so by default it says its next line
 whatever the reply was. With `"caller": {"retry_once": true}` on a run, a line whose step did not happen (the tool due at
 that turn did not succeed, or the caller is still unverified) is said once more, in the same voice over a later stretch of

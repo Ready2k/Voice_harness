@@ -654,7 +654,11 @@ class Engine:
             if state["attempts"] >= 3:
                 return None, "IDENTITY_LOCKED"
             # Hidden fixture answer is owned by verifier; never returned in results.
-            passed = args == {"challenge_id": "challenge_001", "answer": "blue"}
+            # Providers write the spoken word their own way ("Blue", "blue."): that is not a different answer.
+            answer = args.get("answer")
+            passed = (isinstance(answer, str)
+                      and {**args, "answer": answer.strip(" .,!?").casefold()}
+                      == {"challenge_id": "challenge_001", "answer": "blue"})
             state["attempts"] += not passed
             state["identity"] = (
                 "verified"

@@ -30,6 +30,7 @@ from pydantic import ValidationError
 
 from . import live_providers
 from .approvals import public_key
+from .asr import access_refused
 from .auth import bearer_matches, load_token, restrict_bundle, reviewer_may, role_for, tls_options
 from .bakeoff import BakeoffRequest, BakeoffStore, Weights, resume, work_cells
 from .bakeoff import summary as bakeoff_summary
@@ -227,6 +228,8 @@ def create_app(
             failure = stream_failure(summary["adapter_errors"])
         else:
             failure = None
+        if access_refused(database.events(run_id)):  # replies went unchecked: not a result, and no more should start
+            failure = "ASR_ACCESS_REFUSED"
         evaluate_live(run_id, config, failure)
 
     def run_manual_work(run_id, config):

@@ -12,7 +12,7 @@ import os
 import time
 from contextlib import suppress
 
-from .asr import LIVE_FLAG, asr_vendor, select_backend
+from .asr import LIVE_FLAG, asr_vendor, require_access, select_backend
 from .caller_noise import NOISE_PROFILES, NoiseBedError, load_bed
 from .contracts import TOOLS as TOOL_CONTRACTS
 from .events import PROCESS_CLOCK_DOMAIN
@@ -475,6 +475,7 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
 
     caller = CallerConfig.model_validate(caller or {}).model_dump()
     if caller["mode"] == "live_ai":
+        await asyncio.to_thread(require_access, select_backend())
         return await _run_interactive(engine, run_id, provider_config_id, scenario_id, caller, evidence, seed, prompt_profile)
 
     if caller["line_profile"] in NOISE_PROFILES:  # fail closed before a billable session opens
@@ -492,6 +493,7 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
         name, reason = backend(voice_env)
         if name is None:
             raise CallerVoiceUnavailable(reason)
+    await asyncio.to_thread(require_access, select_backend())  # fail closed before a billable session opens
     adapter, config = _adapter(provider_config_id, prompt_profile)
     transport = configure_transport(provider_config_id, config, "fixed")
     config["session_id"] = engine.database.get(run_id)["session_id"]
