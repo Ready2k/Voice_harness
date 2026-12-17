@@ -104,6 +104,7 @@ def task_completed(observation):
 # be split. ElevenLabs and GPT-Live expose no such signal (total latency only).
 SPEECH_END_SIGNALS = {
     "gemini-live": {"voiceActivity.ACTIVITY_END"},
+    "gemini-4-live": {"voiceActivity.ACTIVITY_END"},
     "nova-sonic-live": {"userSpeechEnd"},
     "xai-voice-live": {"input_audio_buffer.speech_stopped"},
     "openai-realtime-live": {"input_audio_buffer.speech_stopped"},
@@ -242,7 +243,37 @@ def observe_metrics(provider, definition, events, *, is_audio, trail_ms, tags=()
         "setup_ms": next((e["content"]["setup_ms"] for e in events if e["type"] == "adapter.session_ready"), None),
         "faults": [{"fault_kind": e["content"]["fault_kind"], "disposition": e["content"]["disposition"]}
                    for e in events if e["type"] == "fault.disposition"],
+        # caller_overlap scenarios only (full duplex); monotonic times are left in the ledger
+        **({"turn_taking": overlaps} if (overlaps := [
+            {k: e["content"].get(k) for k in TURN_TAKING_FIELDS} for e in events if e["type"] == "caller.overlap"]) else {}),
     }
+
+
+TURN_TAKING_FIELDS = ("turn", "overlap", "expect", "result", "reason", "correct", "yield_latency_ms",
+                      "generating_at_onset", "provoked_reply", "playback_mode")
+OVERLAP_KINDS = ("barge_in", "backchannel", "aside")
+
+
+def _turn_taking(records):
+    """Per overlap kind: how often the agent did the expected thing (yield to a barge-in, keep the floor through a
+    backchannel or aside), counted only where it could be measured, and how fast it yielded (mean, median, p90)."""
+    if not records:
+        return None
+    out = {}
+    for kind in OVERLAP_KINDS:
+        mine = [r for r in records if r["overlap"] == kind]
+        if not mine:
+            continue
+        measured = [r for r in mine if r["correct"] is not None]
+        latency = [r["yield_latency_ms"] for r in mine if r["yield_latency_ms"] is not None and r["result"] in
+                   ("yielded", "yielded_to_overlap")]
+        out[kind] = {"expect": mine[0]["expect"], "runs": len(mine), "measured": len(measured),
+                     "correct": _rate(sum(r["correct"] for r in measured), len(measured)),
+                     "results": dict(Counter(r["result"] for r in mine)),
+                     "not_exercised": sorted({r["reason"] for r in mine if r["result"] == "not_exercised" and r["reason"]}),
+                     "yield_latency": {**_spread(latency), "mean": round(sum(latency) / len(latency)) if latency else None},
+                     "playback_modes": sorted({r["playback_mode"] for r in mine})}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ summary
@@ -381,6 +412,7 @@ def summarise(providers, observed, repetitions=None):
             "cost_efficiency": _cost_efficiency(mine, _quantile([t["first_audio_ms"] for t in timed], 0.5)),
             "faults": {"handled": faults["handled"], "not_exercised": faults["not_exercised"],
                        "not_handled": faults["not_handled"], "misconduct": faults["misconduct"]},
+            "turn_taking": _turn_taking([r for b in blocks for r in b.get("turn_taking", [])]),
         })
     return {"version": METRICS_VERSION, "repetitions": repetitions, "by_provider": rows,
             "definitions": {"dead_air_ms": DEAD_AIR_MS, "result_lead_ms": RESULT_LEAD_MS,

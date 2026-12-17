@@ -8,4 +8,4 @@ services:
     environment:
       VOICE_HARNESS_LIVE_ASR: openai
       VOICE_HARNESS_CALLER_TTS_CACHE: /data/caller-tts  # generated caller voices; the clip bank needs none
-      HARNESS_PRICING_TABLE: /app/artifacts/pricing/vendor-pricing-2026-12-13.json
+      HARNESS_PRICING_TABLE: /app/artifacts/pricing/vendor-pricing-2026-12-17.json

@@ -6,6 +6,7 @@ export const PROVIDER_NAMES = {
   "nova-sonic-live": "Amazon Nova Sonic",
   "xai-voice-live": "xAI Grok Voice",
   "gemini-live": "Google Gemini Live",
+  "gemini-4-live": "Google Gemini 4 Live",
   "elevenlabs-live": "ElevenLabs Agents",
   "polyai-live": "PolyAI Dialog-RSN-1",
   "mock-banking-v1": "Scripted mock",

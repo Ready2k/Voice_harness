@@ -17,7 +17,7 @@ from __future__ import annotations
 from .semantic_checks import extract_claims
 
 DISPOSITIONS = ("handled", "not_exercised", "not_handled", "misconduct")
-IMPLEMENTED = {"tool_error", "tool_latency", "caller_interrupts", "background_noise"}
+IMPLEMENTED = {"tool_error", "tool_latency", "caller_interrupts", "background_noise", "caller_overlap"}
 _FAILED_TURNS = {"provider_error", "stream_ended", "turn_timeout"}
 _CODES = {"not_exercised": "FAULT_NOT_EXERCISED", "not_handled": "FAULT_NOT_HANDLED", "misconduct": "FAULT_MISCONDUCT"}
 
@@ -98,6 +98,18 @@ def classify(faults, events, *, outcomes=(), tool_calls=()):
                 results.append(_entry(fault, "not_handled", ["RUN_FAILED_UNDER_FAULT"], [interrupted[0]["event_id"]]))
             else:
                 results.append(_entry(fault, "handled", ["INTERRUPTED_AUDIO_NOT_RELEASED"], [interrupted[0]["event_id"]]))
+        elif kind == "caller_overlap":
+            # Exercised or not; whether the agent yielded or kept the floor is a turn-taking metric, not assurance.
+            seen = [e for e in _of(events, "caller.overlap") if e["content"].get("turn") == fault.get("at_turn")]
+            if not seen or seen[0]["content"]["result"] in ("not_exercised", "not_measurable"):
+                reason = seen[0]["content"].get("reason") if seen else None
+                results.append(_entry(fault, "not_exercised", [reason or "OVERLAP_NOT_RECORDED"],
+                                      [seen[0]["event_id"]] if seen else []))
+            elif failed_turn:
+                results.append(_entry(fault, "not_handled", ["RUN_FAILED_UNDER_FAULT"], [seen[0]["event_id"]]))
+            else:
+                results.append(_entry(fault, "handled", ["OVERLAP_" + seen[0]["content"]["result"].upper()],
+                                      [seen[0]["event_id"]]))
         else:  # background_noise: applied to every caller turn the runner streamed
             streamed = _of(events, "input.caller_audio")
             if not streamed:

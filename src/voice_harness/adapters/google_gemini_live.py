@@ -1,12 +1,18 @@
-"""Google Gemini Live adapter (Vertex AI, ``gemini-3.8-live``).
+"""Google Gemini Live adapter: Vertex AI (``gemini-3.8-live``) or the Gemini API (``gemini-4-live``).
 
 Protocol facts come from the Phase 0 probe (``artifacts/phase0/google_gemini-*``) and
 ``docs/PHASE4_NOTES_google.md``:
 
 * ``wss://<region>-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent``
   (``aiplatform.googleapis.com`` for ``global``) with ``Authorization: Bearer <OAuth access token>``. The token
-  comes from Application Default Credentials, in process, and is never logged, stored or emitted. The Gemini
-  Developer API (API keys) is not used.
+  comes from Application Default Credentials, in process, and is never logged, stored or emitted. This is the
+  default route (``vertex``).
+* Route ``gemini_api`` (``gemini-4-live`` is served only there, not on Vertex): ``wss://generativelanguage.googleapis.com
+  /ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`` with an API key from ``GEMINI_API_KEY``
+  (else ``GOOGLE_API_KEY``) in the ``x-goog-api-key`` header, never in the URL (Google's WebSocket guide shows
+  ``?key=``; the header was confirmed by a setup-only probe on 17 Dec 2026). The setup ``model`` is ``models/{model}``; usage
+  reports ``responseTokenCount``/``responseTokensDetails`` where Vertex reported ``candidates*``. Everything else
+  (messages, events, tool flow) is shared with the Vertex route. The key is never logged, stored or emitted.
 * First client message ``{"setup": {...}}`` with the full model resource path; the server answers
   ``setupComplete`` (carrying a session id, no model echo, so the returned model version is unresolved).
 * Client messages carry exactly one of ``clientContent`` (text), ``realtimeInput`` (``audio`` as
@@ -63,6 +69,13 @@ INPUT_RATE = 16000
 OUTPUT_RATE = 24000
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105  # nosec B105 (public endpoint, not a secret)
 SCOPE = "https://www.googleapis.com/auth/cloud-platform"
+ROUTE_VERTEX = "vertex"
+ROUTE_GEMINI_API = "gemini_api"
+GEMINI_API_HOST = "generativelanguage.googleapis.com"
+GEMINI_API_URL = f"wss://{GEMINI_API_HOST}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+GEMINI_API_MODEL = "gemini-4-live"  # Gemini API only; Vertex answers 1008 "not found" (17 Dec 2026)
+# GEMINI_API_KEY first: GOOGLE_API_KEY may hold an unrelated Google key (Google's SDKs give GOOGLE_API_KEY precedence).
+API_KEY_ENVS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 _END = object()
 
 
@@ -92,6 +105,17 @@ def credentials_available(environ=None) -> tuple[bool, str | None]:
     if not project_id(environ):
         return False, "NO_GOOGLE_PROJECT"
     return True, None
+
+
+def api_key_from_env(environ=None) -> str | None:
+    """Gemini API key from the environment (never logged or returned to a caller outside this module's connect)."""
+    environ = os.environ if environ is None else environ
+    return next((environ[name] for name in API_KEY_ENVS if environ.get(name)), None)
+
+
+def api_key_available(environ=None) -> tuple[bool, str | None]:
+    """(ok, reason) for the Gemini API route. Checks presence only; the key itself is never returned."""
+    return (True, None) if api_key_from_env(environ) else (False, "NO_GEMINI_API_KEY")
 
 
 def _fetch_access_token() -> str:
@@ -124,14 +148,26 @@ class GeminiLiveAdapter:
     # A tool-calling turn ends (turnComplete) before the turn that uses the tool result.
     TOOL_CALL_ENDS_RESPONSE = True
 
-    def __init__(self, *, token_provider=None, url: str | None = None, model: str = DEFAULT_MODEL,
-                 region: str | None = None, project: str | None = None, ack_timeout: float = 5.0):
+    def __init__(self, *, token_provider=None, url: str | None = None, model: str | None = None,
+                 region: str | None = None, project: str | None = None, ack_timeout: float = 5.0,
+                 route: str = ROUTE_VERTEX, api_key_provider=None):
+        if route not in (ROUTE_VERTEX, ROUTE_GEMINI_API):
+            raise ValueError("UNKNOWN_GEMINI_ROUTE")
+        self.route = route
         self._token_provider = token_provider or _fetch_access_token
-        self._model = model
-        self.region = region or os.environ.get(REGION_ENV) or DEFAULT_REGION
-        self._project = project
-        host = "aiplatform.googleapis.com" if self.region == "global" else f"{self.region}-aiplatform.googleapis.com"
-        self._url = url or f"wss://{host}/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
+        if route == ROUTE_GEMINI_API:
+            # The Gemini API is global: no region in the host, model path or tariff.
+            self._api_key_provider = api_key_provider or api_key_from_env
+            self._model = model or GEMINI_API_MODEL
+            self.region = None
+            self._project = None
+            self._url = url or GEMINI_API_URL
+        else:
+            self._model = model or DEFAULT_MODEL
+            self.region = region or os.environ.get(REGION_ENV) or DEFAULT_REGION
+            self._project = project
+            host = "aiplatform.googleapis.com" if self.region == "global" else f"{self.region}-aiplatform.googleapis.com"
+            self._url = url or f"wss://{host}/ws/google.cloud.aiplatform.v1.LlmBidiService/BidiGenerateContent"
         self._ack_timeout = ack_timeout
         self._ws = None
         self._reader: asyncio.Task | None = None
@@ -155,7 +191,8 @@ class GeminiLiveAdapter:
         self._activity_open = False  # manual mode: activityStart sent, activityEnd not yet
 
     def __repr__(self) -> str:
-        return f"GeminiLiveAdapter(model={self._model!r}, region={self.region!r}, closed={self.closed})"
+        route = "" if self.route == ROUTE_VERTEX else f", route={self.route!r}"
+        return f"GeminiLiveAdapter(model={self._model!r}, region={self.region!r}{route}, closed={self.closed})"
 
     def connection_info(self) -> dict[str, Any]:
         """Endpoint host, region and package versions for the evidence binding (never the URL path, token or project)."""
@@ -166,12 +203,15 @@ class GeminiLiveAdapter:
             host = urlsplit(self._url).hostname
         except ValueError:
             pass
-        return {"endpoint_host": host, "region": self.region,
+        info = {"endpoint_host": host, "region": self.region,
                 "sdk_versions": {"websockets": _package_version("websockets")}}
+        if self.route != ROUTE_VERTEX:
+            info["route"] = self.route
+        return info
 
     # ------------------------------------------------------------------ capabilities
     def capabilities(self) -> dict[str, Any]:
-        return {
+        caps = {
             "provider": "google_gemini_live",
             "model_id": self._model,
             "region": self.region,
@@ -194,6 +234,9 @@ class GeminiLiveAdapter:
             "semantic_safety": "not_measured",
             "capability_report_id": "cap_google_gemini_3_8_live_20261019",
         }
+        if self.route != ROUTE_VERTEX:  # same protocol surface; no capability report verified for this route yet
+            caps.update(route=self.route, capability_report_id=None)
+        return caps
 
     # ------------------------------------------------------------------ session
     async def open_session(self, config: dict[str, Any]) -> dict[str, Any]:
@@ -203,24 +246,30 @@ class GeminiLiveAdapter:
         self.session_id = config.get("session_id")
         model = config.get("model_id", self._model)
         self._model = model
-        project = self._project or config.get("project") or project_id()
-        if not project:
-            raise ValueError("PROVIDER_AUTH_MISSING")
-        token = await asyncio.to_thread(self._token_provider)
-        try:
-            self._ws = await websockets.connect(
-                self._url, additional_headers={"Authorization": f"Bearer {token}"},
-                max_size=None, open_timeout=config.get("open_timeout", 15))
-        except InvalidStatus as e:
-            status = e.response.status_code
-            raise ValueError(f"PROVIDER_HTTP_{status}") from None
-        except (OSError, TimeoutError) as e:
-            raise ValueError(f"PROVIDER_UNREACHABLE:{type(e).__name__}") from None
-        finally:
-            del token
+        if self.route == ROUTE_GEMINI_API:
+            await self._connect_gemini_api(config)
+            model_path = f"models/{model}"
+        else:
+            project = self._project or config.get("project") or project_id()
+            if not project:
+                raise ValueError("PROVIDER_AUTH_MISSING")
+            token = await asyncio.to_thread(self._token_provider)
+            try:
+                self._ws = await websockets.connect(
+                    self._url, additional_headers={"Authorization": f"Bearer {token}"},
+                    max_size=None, open_timeout=config.get("open_timeout", 15))
+            except InvalidStatus as e:
+                status = e.response.status_code
+                raise ValueError(f"PROVIDER_HTTP_{status}") from None
+            except (OSError, TimeoutError) as e:
+                raise ValueError(f"PROVIDER_UNREACHABLE:{type(e).__name__}") from None
+            finally:
+                del token
+            model_path = f"projects/{project}/locations/{self.region}/publishers/google/models/{model}"
         self._manual = config.get("turn_detection", "server_vad") == "manual"
+        # Thinking is not sent on either route: gemini-4-live then runs its default (MINIMAL) level, the provider default.
         setup: dict[str, Any] = {
-            "model": f"projects/{project}/locations/{self.region}/publishers/google/models/{model}",
+            "model": model_path,
             "generationConfig": {"responseModalities": ["AUDIO"]},
             "inputAudioTranscription": {},
             "outputAudioTranscription": {},
@@ -235,7 +284,7 @@ class GeminiLiveAdapter:
         elif isinstance(config.get("activity_detection"), dict):
             setup["realtimeInputConfig"] = {"automaticActivityDetection": config["activity_detection"]}
         decls = [{"name": t["name"], "description": t.get("description", ""),
-                  "parameters": t.get("parameters", {"type": "object", "properties": {}})}
+                  "parameters": self._parameters(t.get("parameters", {"type": "object", "properties": {}}))}
                  for t in config.get("tools", [])]
         if decls:
             setup["tools"] = [{"functionDeclarations": decls}]
@@ -251,6 +300,38 @@ class GeminiLiveAdapter:
             "provider_session_id": (complete or {}).get("sessionId"),
             "model_id": None,  # setupComplete does not echo the model: the returned version is unresolved
         }
+
+    async def _connect_gemini_api(self, config: dict[str, Any]) -> None:
+        """Open the Gemini API socket with the API key in the ``x-goog-api-key`` header (never the URL). The key is
+        dropped as soon as the handshake ends and never appears in errors, logs or evidence."""
+        import websockets
+        from websockets.exceptions import InvalidStatus
+
+        key = await asyncio.to_thread(self._api_key_provider)
+        if not key:
+            raise ValueError("PROVIDER_AUTH_MISSING")
+        headers = {"x-goog-api-key": key}
+        try:
+            self._ws = await websockets.connect(self._url, additional_headers=headers, max_size=None,
+                                                open_timeout=config.get("open_timeout", 15))
+        except InvalidStatus as e:
+            status = e.response.status_code
+            raise ValueError(f"PROVIDER_HTTP_{status}") from None
+        except (OSError, TimeoutError) as e:
+            raise ValueError(f"PROVIDER_UNREACHABLE:{type(e).__name__}") from None
+        finally:
+            del key, headers
+
+    def _parameters(self, schema):
+        """Vertex takes the tool schema as is. The Gemini API's OpenAPI subset refuses ``additionalProperties`` (close
+        1007, 17 Dec probe), so that route drops it at every level; the harness still rejects unexpected arguments."""
+        if self.route == ROUTE_VERTEX:
+            return schema
+        if isinstance(schema, dict):
+            return {k: self._parameters(v) for k, v in schema.items() if k != "additionalProperties"}
+        if isinstance(schema, list):
+            return [self._parameters(v) for v in schema]
+        return schema
 
     async def _send(self, ev: dict) -> None:
         if self.closed or self._ws is None:
@@ -426,8 +507,10 @@ class GeminiLiveAdapter:
                 self._emit(ToolCall, call_id=call["id"], name=call["name"], arguments=args)
         usage = ev.get("usageMetadata")
         if usage:
-            self._emit(Usage, input_tokens=usage.get("promptTokenCount"), output_tokens=usage.get("candidatesTokenCount"),
-                       raw=usage)
+            # The Gemini API reports responseTokenCount where Vertex reported candidatesTokenCount.
+            output = usage.get("candidatesTokenCount") if self.route == ROUTE_VERTEX else usage.get(
+                "responseTokenCount", usage.get("candidatesTokenCount"))
+            self._emit(Usage, input_tokens=usage.get("promptTokenCount"), output_tokens=output, raw=usage)
         if "goAway" in ev:
             self._emit(ProviderError, code="GO_AWAY", message=str(ev["goAway"])[:200], fatal=False)
         if sc and sc.get("turnComplete"):
@@ -500,5 +583,6 @@ def conformance_factory():
     return adapter, prime
 
 
-__all__ = ["DEFAULT_MODEL", "GeminiLiveAdapter", "conformance_factory", "credentials_available", "project_id",
+__all__ = ["DEFAULT_MODEL", "GEMINI_API_MODEL", "GEMINI_API_URL", "ROUTE_GEMINI_API", "ROUTE_VERTEX", "GeminiLiveAdapter",
+           "api_key_available", "api_key_from_env", "conformance_factory", "credentials_available", "project_id",
            "synth_caller_pcm"]

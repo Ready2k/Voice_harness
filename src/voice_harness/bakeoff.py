@@ -64,7 +64,7 @@ GEMINI_AUDIO_BYTES = 2000
 AUDIO_TYPES = {"response.output_audio.delta", "audioOutput", "audio"}
 NAMES = {"openai-live": "OpenAI GPT-Live 1", "openai-realtime-live": "OpenAI GPT-Realtime", "nova-sonic-live": "Amazon Nova Sonic",
          "xai-voice-live": "xAI Grok Voice", "gemini-live": "Google Gemini Live",
-         "elevenlabs-live": "ElevenLabs Agents", "polyai-live": "PolyAI Dialog-RSN-1"}
+         "gemini-4-live": "Google Gemini 4 Live", "elevenlabs-live": "ElevenLabs Agents", "polyai-live": "PolyAI Dialog-RSN-1"}
 
 # Proposed weights for a banking voice agent: correctness and safety outweigh speed.
 DIMENSIONS = (
@@ -108,7 +108,8 @@ class BakeoffRequest(Closed):
 
     name: Annotated[str, Field(min_length=1, max_length=120)]
     provider_config_ids: Annotated[list[Literal["openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live",
-                                                "gemini-live", "elevenlabs-live", "polyai-live"]], Field(min_length=2, max_length=6)] = []
+                                                "gemini-live", "elevenlabs-live", "polyai-live", "gemini-4-live"]],
+                                  Field(min_length=2, max_length=6)] = []
     # Empty means every live catalogue scenario.
     scenario_ids: Annotated[list[Identifier], Field(max_length=200)] = []
     repetitions: Annotated[int, Field(ge=1, le=10)] = 1
@@ -403,7 +404,7 @@ def _is_audio(provider, native):
     if native.get("audio_bytes") is not None:  # exact, from the event's shape (live_scenario.audio_bytes)
         return native["audio_bytes"] > 0
     # legacy Gemini ledger: payload size only, so first audio is estimated
-    return provider == "gemini-live" and native["native_type"] == "serverContent" and native["payload_bytes"] >= GEMINI_AUDIO_BYTES
+    return provider in ("gemini-live", "gemini-4-live") and native["native_type"] == "serverContent" and native["payload_bytes"] >= GEMINI_AUDIO_BYTES
 
 
 def voice_cost(run_id, events, table=None):
@@ -469,7 +470,7 @@ def first_audio_turns(provider, events):
             "first_audio_ms": (audio[0] - speech_end) if audio and not overlapped else None,
             "endpointing_ms": split["endpointing_ms"] if split else None, "response_ms": split["response_ms"] if split else None,
             "tool_first": bool(audio) and any(speech_end <= t < audio[0] for t in tool_ms),
-            "estimated": provider == "openai-live" or (provider == "gemini-live" and any(n.get("audio_bytes") is None for n in natives)),
+            "estimated": provider == "openai-live" or (provider in ("gemini-live", "gemini-4-live") and any(n.get("audio_bytes") is None for n in natives)),
             "anchor": anchor, "turn_commit": commit, "commit_delay_ms": delay,
         })
     return turns

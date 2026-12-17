@@ -97,6 +97,13 @@
       ],
       "default": null,
       "title": "Retry Once"
+    },
+    "playback_mode": {
+      "default": "held",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Playback Mode",
+      "type": "string"
     }
   },
   "required": [

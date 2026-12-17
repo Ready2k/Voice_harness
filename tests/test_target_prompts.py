@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from voice_harness.contracts import RunConfig
 from voice_harness.live_providers import (
+    FAMILIES,
     LEGACY_INSTRUCTIONS,
     LIVE_PROVIDERS,
     TOOLS,
@@ -31,7 +32,7 @@ class TargetPromptTests(unittest.TestCase):
             self.assertTrue(bound["vendor_tuned"])
             self.assertEqual(bound["comparison_track"], "advanced")
             prompts.append(sent)
-        self.assertEqual(len(set(prompts)), len(LIVE_PROVIDERS))
+        self.assertEqual(len(set(prompts)), len(set(FAMILIES.values())))  # one advanced prompt per vendor family
         self.assertEqual(RunConfig(prompt_profile="advanced-v1").prompt_profile, "advanced-v1")
 
     def test_conversational_profile_is_identical_across_providers_and_keeps_rules(self):
@@ -91,3 +92,15 @@ class TargetPromptTests(unittest.TestCase):
             RunConfig(prompt_profile="vendor-optimised")
         with self.assertRaises(ValueError):
             _adapter("openai-realtime-live", "unknown")
+
+
+class DuplexPromptVariant(unittest.TestCase):
+    def test_duplex_variant_is_v3_plus_three_overlap_lines_for_every_provider(self):
+        from voice_harness.live_providers import LIVE_PROVIDERS
+        from voice_harness.target_prompts import STANDARDISED_V3, STANDARDISED_V3_DUPLEX, instructions
+
+        self.assertTrue(STANDARDISED_V3_DUPLEX.startswith(STANDARDISED_V3))
+        added = [line for line in STANDARDISED_V3_DUPLEX[len(STANDARDISED_V3):].splitlines() if line.startswith("- ")]
+        self.assertEqual(len(added), 3)
+        for provider in LIVE_PROVIDERS:
+            self.assertEqual(instructions("standardised-v3-duplex", provider), STANDARDISED_V3_DUPLEX)

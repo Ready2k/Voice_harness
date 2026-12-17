@@ -245,6 +245,11 @@ def examples():
             "confirmation.not_presented": {"reason": "IDENTITY_REQUIRED"},
             "input.provider_heard": {"turn": 0, "characters": 42},
             "caller.repeated": {"turn": 1, "missing_tool": "get_account_summary"},
+            "caller.overlap": {"turn": 2, "overlap": "backchannel", "expect": "continue", "offset_ms": 800,
+                               "playback_mode": "realtime", "result": "held_floor", "reason": None, "correct": True,
+                               "onset_ms": 5120, "generating_at_onset": True, "played_ms_at_onset": 810,
+                               "yield_latency_ms": None, "played_ms_at_yield": None, "reply_audio_after_onset_ms": 2400,
+                               "provoked_reply": False, "clock_domain_id": "process_fixture"},
             "noise.not_comparable": {"reason": "OUTPUT_BEGAN_BEFORE_SPEECH", "turn": 1},
             "confirmation.voice_observation": {
                 "request_id": "confirmation_request_001", "observed_choice": "affirm", "reason_codes": [],

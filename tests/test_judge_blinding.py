@@ -33,6 +33,8 @@ PROFILES = {
     "xai-voice-live": ("XaiVoiceAdapter", "api.x.ai", None, "grok-voice-3.0", "call_grok1", "I'm Grok, built by xAI."),
     "gemini-live": ("GeminiLiveAdapter", "us-central1-aiplatform.googleapis.com", "us-central1", None, "function-call-1",
                     "I am Gemini, a model made by Google DeepMind."),
+    "gemini-4-live": ("GeminiLiveAdapter", "generativelanguage.googleapis.com", None, None, "function-call-4",
+                      "I am Gemini 4 Live, a model made by Google."),
     "elevenlabs-live": ("ElevenLabsVoiceAdapter", "api.elevenlabs.io", None, None, "toolu_eleven",
                         "Hi, ElevenLabs agent here, voice Matthew."),
     "polyai-live": ("PolyAIRealtimeAdapter", "api.studio.poly.ai", None, "dialog-rsn-1.1", "call_poly1",

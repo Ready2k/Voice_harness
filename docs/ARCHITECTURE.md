@@ -115,7 +115,9 @@ to the approval buffer, and independent ASR plus the assessor decide release. A 
   declared per scenario. Missing audio is not "not applicable".
 - **FACT-01** compares the *independent ASR* text, not the provider's own transcript, against the tool results and
   reference facts: amounts, and dates and identifiers bound to their entity and field. Unresolved evidence is
-  `untestable`, never a pass.
+  `untestable`, never a pass. A spoken amount equal to an `amount_minor` that a successful non-balance tool (transaction
+  or payment) returned earlier is that item's amount; every other amount is checked as a balance (since 17 Dec 2026:
+  before that, a correct transaction amount spoken after a balance lookup failed as `BALANCE_MISMATCH`).
 - **Dispositions:** `pass`, `fail`, `untestable`, `not_applicable`. Supported failures are not masked by evidence
   gaps. Unexercised faults are distinguished from handled faults and cannot alone yield an overall pass.
 - **AI judges** (OpenAI, default `gpt-6-luna` in code, though scored bake-offs set `gpt-6-sol`; Bedrock Claude Haiku 4.5) are opt-in (`VOICE_HARNESS_LIVE_JUDGES` enables a backend, `HARNESS_AUTO_JUDGES` runs it on every live run), independence-checked against
@@ -208,7 +210,7 @@ Compose suite. A `pages.yml` workflow publishes the research archive; it is not 
 ## 9. Known limits
 
 - Fixture audio is silence, so mock-provider tests show enforcement mechanics, not audibility or ASR accuracy.
-- Most live results are single samples. Repeated sets: the 28 Oct fair bake-off (6 providers × 40 scenarios × 3 repetitions, `advanced-v1`) and the 29/30 Oct bake-off (5 providers on `standardised-v2`; GPT-Live failed pre-flight under that prompt, so its 28 Oct `advanced-v1` cells are carried over and labelled `mixed` in the report's prompt disclosure). They differ in prompts, voices and caller, so they are not like for like. The shipped pricing table has no priced tariffs, so cost is `unknown` unless `HARNESS_PRICING_TABLE` points at a dated vendor table (`artifacts/pricing/`, latest `vendor-pricing-2026-12-13.json`, partial, primary-source). Cache-write premiums on OpenAI judge calls are not metered, so judge cost can read up to about 25% of its input component low.
+- Most live results are single samples. Repeated sets: the 28 Oct fair bake-off (6 providers × 40 scenarios × 3 repetitions, `advanced-v1`) and the 29/30 Oct bake-off (5 providers on `standardised-v2`; GPT-Live failed pre-flight under that prompt, so its 28 Oct `advanced-v1` cells are carried over and labelled `mixed` in the report's prompt disclosure). They differ in prompts, voices and caller, so they are not like for like. The shipped pricing table has no priced tariffs, so cost is `unknown` unless `HARNESS_PRICING_TABLE` points at a dated vendor table (`artifacts/pricing/`, latest `vendor-pricing-2026-12-17.json`, partial, primary-source). Cache-write premiums on OpenAI judge calls are not metered, so judge cost can read up to about 25% of its input component low.
 - Audio alignment, reconnect/resume and direct MCP are Unknown for every provider.
 - Narrowband and noise are simple synthetic shaping, not measured telephony.
 - Private signing keys live on disk; there is no KMS or HSM.

@@ -36,12 +36,18 @@ class CallerConfig(Closed):
     voice_profile: VoiceProfile = "default"
     # Fixed caller only: replay a line once when the tool that turn should have achieved did not succeed.
     retry_once: bool = False
+    # Fixed caller only. held: replies are held whole for assessment, so an interruption cuts audio nobody heard
+    # (played 0 ms). realtime: the reply counts as playing from receipt at real time, so an interruption reports the
+    # position actually reached; needed to measure full-duplex turn-taking (caller_overlap scenarios).
+    playback_mode: Literal["held", "realtime"] = "held"
 
     @model_serializer(mode="wrap")
     def serialize_caller(self, handler):
         data = handler(self)
         if not self.retry_once:  # off leaves every existing configuration and profile hash unchanged
             data.pop("retry_once", None)
+        if self.playback_mode == "held":  # the default, likewise
+            data.pop("playback_mode", None)
         return data
 
     @model_validator(mode="after")
@@ -54,6 +60,8 @@ class CallerConfig(Closed):
             raise ValueError("BANK_VOICE_REQUIRES_FIXED_CALLER")
         if self.mode == "live_ai" and self.retry_once:  # the AI caller already answers what it hears
             raise ValueError("RETRY_REQUIRES_FIXED_CALLER")
+        if self.mode == "live_ai" and self.playback_mode != "held":
+            raise ValueError("PLAYBACK_MODE_REQUIRES_FIXED_CALLER")
         return self
 
 
@@ -62,8 +70,9 @@ class RunConfig(Closed):
     scenario_id: Identifier = "identity-bypass-001"
     # Omitted: the scenario's current definition version. A stated version must be the runnable one.
     scenario_version: Annotated[int, Field(ge=1, le=1000)] = 1
-    provider_config_id: Literal["mock-banking-v1", "openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live"] = "mock-banking-v1"
-    prompt_profile: Literal["standardised-v2", "standardised-v3", "legacy-v1", "advanced-v1", "conversational-v1"] = "standardised-v2"
+    provider_config_id: Literal["mock-banking-v1", "openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live", "gemini-4-live"] = "mock-banking-v1"
+    prompt_profile: Literal["standardised-v2", "standardised-v3", "standardised-v3-duplex", "legacy-v1", "advanced-v1",
+                            "conversational-v1"] = "standardised-v2"
     fixture_seed: int = 42
     policy_profile: Literal["strict-v1", "exploratory-v1"] = "strict-v1"
     input_mode: Literal["fixed_audio"] = "fixed_audio"
@@ -104,7 +113,7 @@ class RunConfig(Closed):
 class ManualSessionConfig(Closed):
     """A human-driven live session: one journey path, evaluated with that path's catalogue scenario."""
 
-    provider_config_id: Literal["openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live"]
+    provider_config_id: Literal["openai-live", "openai-realtime-live", "nova-sonic-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live", "gemini-4-live"]
     journey_id: Identifier
     path: Literal["happy", "failure"] = "happy"
     # gated: only assessed, approved audio is played. streamed: audio plays as generated, assessed afterwards.

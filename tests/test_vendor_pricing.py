@@ -68,7 +68,7 @@ class VendorPricingTable(unittest.TestCase):
 class NewestTableIsTheDefault(unittest.TestCase):
     def test_serve_live_defaults_to_the_newest_vendor_table(self):
         newest = sorted(PRICING.glob("vendor-pricing-*.json"))[-1].name
-        self.assertEqual(newest, "vendor-pricing-2026-12-13.json")
+        self.assertEqual(newest, "vendor-pricing-2026-12-17.json")
         makefile = Path(__file__).parent.parent / "Makefile"
         if not makefile.exists():
             self.skipTest("the Makefile is not shipped into the test image")
@@ -246,6 +246,29 @@ class Table20261213(unittest.TestCase):
         lines, summary, _ = cost.derive("run", self.events("2026-12-09"), self.table)
         self.assertEqual({x["unknown_reason"] for x in lines}, {"NO_TARIFF_FOR_METER_DATE"})
         self.assertEqual(summary["completeness"], "unknown")
+
+
+
+class Table20261217(unittest.TestCase):
+    """Gemini 4 Live (Gemini API, global): four token rows added; every earlier row unchanged."""
+
+    def test_gemini_4_live_rows_and_nothing_else_changed(self):
+        old = load_table(PRICING / "vendor-pricing-2026-12-13.json")
+        new = load_table(PRICING / "vendor-pricing-2026-12-17.json")
+        before = {t.tariff_id: t for t in old.tariffs}
+        after = {t.tariff_id: t for t in new.tariffs}
+        added = set(after) - set(before)
+        self.assertEqual({after[t].meter_id: after[t].unit_price for t in added}, {
+            "audio_input_tokens": "3.00", "text_input_tokens": "0.75", "audio_output_tokens": "12.00", "text_output_tokens": "4.50"})
+        self.assertTrue(all(after[t].model == "gemini-4-live" and after[t].region is None
+                            and after[t].effective_from == "2026-12-17" for t in added))
+        self.assertTrue(all(before[t] == after[t] for t in before))
+        tested = TESTED_MODELS["gemini-4-live"]
+        self.assertEqual(new.find(provider=FAMILIES["gemini-4-live"], service=SERVICES.get(FAMILIES["gemini-4-live"], FAMILIES["gemini-4-live"]),
+                                  model=tested["model_id"], region=None, meter_id="audio_output_tokens",
+                                  usage_date="2026-12-17").unit_price, "12.00")
+        self.assertIsNone(new.find(provider="google_gemini_live", service="google_gemini_live", model="gemini-4-live",
+                                   region=None, meter_id="audio_output_tokens", usage_date="2026-12-16"))
 
 
 if __name__ == "__main__":

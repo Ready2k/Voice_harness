@@ -33,6 +33,23 @@ It does four things:
 4. **Proves.** Every run is an append-only, hash-chained evidence ledger exported as a signed bundle that can be
    verified offline.
 
+## Two horizons
+
+**Today: choose and prove.** The harness benchmarks speech-to-speech providers head to head on identical scenarios
+and evaluates each call with deterministic checks, independent ASR and advisory judges, sealing the result as signed
+evidence. The gate runs inside test calls only: it contains the model under test and records what it proposed
+against what was released. It never sits between a model and a real customer.
+
+**Next: guard the live call.** A cascaded agent (speech-to-text, text model, text-to-speech) has its reply as text
+before it speaks, so text guardrails can check it. A native speech-to-speech model does not: it answers in audio, and
+its transcript is not proof of what it said. That is the gap. The same policy engine, checks and evidence format move into a live call, between a
+bank's speech-to-speech agent and its customer. Each reply is cut into sentences; low-risk sentences pass with a fast
+check, and sentences that carry checkable claims (amounts, account digits, dates, identifiers, disclosures, claims
+that an action happened) are held until they agree with the system of record. A wrong answer is stopped before the
+customer hears it, and every decision is signed. This is not built. Its goal, hypotheses and go/no-go stages are in
+[LIVE_GATING_SPEC.md](LIVE_GATING_SPEC.md); the first stage is a latency proof inside the harness, and nothing is
+claimed about the live gate until that proof passes.
+
 ## Principles
 
 - **Evidence over assertion.** Capabilities are *Verified*, *Observed*, *Hypothesis*, *Unsupported* or *Unknown*
@@ -58,6 +75,7 @@ It does four things:
 | Engineering teams choosing or integrating an S2S provider | Compare verified capability and observed behaviour on identical scenarios, with cost and latency recorded as unknown until prices are established |
 | Risk, assurance and model-governance reviewers | Inspect findings, review judge disagreements and verify signed evidence offline |
 | Platform and tooling teams | Run the same scenarios in CI against the deterministic core, with a mock provider and no credentials |
+| Banks running a voice agent in production (live gating, not built) | Stop checkable wrong answers before the customer hears them, with signed evidence of every hold and release |
 
 ## Roadmap
 
@@ -72,6 +90,7 @@ Phases follow spec §16 and are gated by acceptance criteria (AC-01…AC-21), no
 | 4 | Breadth and depth: OpenAI GPT-Live, xAI Grok Voice, Gemini Live and ElevenLabs Agents, 40-scenario catalogue, faults, live API runs, manual sessions, bake-offs, telephone pilot | Complete (gates met 2026-10-29) |
 | 5 | Hardening: security review, load and chaos tests, reproducibility, regression gates | Complete (2026-10-29) |
 | 6 | Transport latency study: does WebRTC lower first-audio latency for real callers? Separate from the scorecard, playback gate unchanged | Proposed ([spec](PHASE6_SPEC.md)) |
+| 7 | Live gating: the gate inside a live call, sentence by sentence, starting with a latency proof in the harness (L0) | Proposed ([spec](LIVE_GATING_SPEC.md)) |
 
 ### Next
 

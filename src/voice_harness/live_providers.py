@@ -72,6 +72,11 @@ for _name, _description in {
 LIVE_PROVIDERS = {"openai-live": "openai_live", "openai-realtime-live": "openai_realtime", "nova-sonic-live": "aws_nova_sonic",
                   "xai-voice-live": "xai_grok_voice", "gemini-live": "google_gemini_live",
                   "elevenlabs-live": "elevenlabs_agents", "polyai-live": "polyai_dialog_rsn"}
+# Gemini 4 Live is served only on the Gemini API (API key), not Vertex: a separate config, so gemini-live (Vertex, 3.8)
+# evidence stays comparable. Same adapter and family; the run's endpoint_host records which Google endpoint served it.
+LIVE_PROVIDERS["gemini-4-live"] = "google_gemini_live"
+GEMINI_ROUTES = {"gemini-live": "vertex", "gemini-4-live": "gemini_api"}
+GEMINI_PROVIDERS = tuple(GEMINI_ROUTES)
 # The model under test, as recorded for judge independence checks (a judge must not be the tested model). A provider
 # built from several models lists them as ``components``; a judge matching any of them is the tested model.
 TESTED_MODELS = {
@@ -89,6 +94,8 @@ TESTED_MODELS = {
         {"role": "agent_llm", "model_id": os.environ.get("ELEVENLABS_AGENT_LLM") or "gemini-3.5-flash"}]},
     # The service runs its current model whatever is requested; sessions report it, so a change shows as a mismatch
     "polyai-live": {"provider": "polyai", "model_id": "dialog-rsn-1.1", "family": "polyai_dialog_rsn"},
+    # Gemini API (API key), not Vertex: GEMINI_ROUTES. setupComplete returns no version here either
+    "gemini-4-live": {"provider": "google", "model_id": "gemini-4-live", "family": "google_gemini_live"},
 }
 
 
@@ -174,6 +181,12 @@ def requirements(provider_config_id, environ=None, *, manual=False, caller=None)
         ok, reason = credentials_available(environ)  # ADC file + project id present; the token is fetched at session open
         if not ok:
             missing.append(reason)
+    elif provider_config_id == "gemini-4-live":
+        from .adapters.google_gemini_live import api_key_available
+
+        ok, reason = api_key_available(environ)  # GEMINI_API_KEY or GOOGLE_API_KEY present; never read out
+        if not ok:
+            missing.append(reason)
     elif provider_config_id == "elevenlabs-live":
         from .adapters.elevenlabs_voice import credentials_available as elevenlabs_available
 
@@ -210,6 +223,7 @@ def availability(provider_config_id, environ=None, *, manual=False, caller=None)
 
 FAMILIES = {"openai-live": "openai_live", "openai-realtime-live": "openai", "nova-sonic-live": "aws_nova_sonic", "xai-voice-live": "xai_grok_voice",
             "gemini-live": "google_gemini_live", "elevenlabs-live": "elevenlabs_agents", "polyai-live": "polyai_dialog_rsn"}
+FAMILIES["gemini-4-live"] = "google_gemini_live"
 
 
 def capability_binding(provider_config_id, now=None):
@@ -258,6 +272,7 @@ def connection_binding(adapter):
 SAMPLING_POLICY = "provider_default"
 DEFAULT_VOICES = {"openai-live": "marin", "openai-realtime-live": "marin", "nova-sonic-live": "amy",
                   "xai-voice-live": "ara", "gemini-live": "Aoede", "elevenlabs-live": "ZF6FPAbjXT4488VcRRnw"}
+DEFAULT_VOICES["gemini-4-live"] = DEFAULT_VOICES["gemini-live"]
 VOICE_NAMES = {"ZF6FPAbjXT4488VcRRnw": "Amelia"}
 
 
@@ -277,6 +292,20 @@ def sampling_binding(provider_config_id, config, agent=None):
         out["stored_agent_temperature"] = stored
         out["conforms"] = (not sent and stored == "provider_default") if stored != "unknown" else None
     return out
+
+
+# No adapter sends a thinking, reasoning or effort setting: each provider runs at its own default, which no session
+# reports. Recorded so a bake-off can disclose it; public benchmarks show the level moves results
+# (docs/PROVIDER_CONFIG_PARITY.md). A requested value is recorded but, until an adapter supports it, not sent.
+REASONING_EFFORT_POLICY = "provider_default"
+
+
+def reasoning_effort_binding(provider_config_id, config):
+    """The thinking or reasoning-effort setting sent to the provider: none today, so ``value`` is the provider default."""
+    requested = config.get("reasoning_effort")
+    return {"policy": REASONING_EFFORT_POLICY, "sent": False, "value": REASONING_EFFORT_POLICY,
+            "requested": str(requested) if requested is not None else None,
+            "conforms": requested is None}
 
 
 def voice_binding(provider_config_id, config):
@@ -306,6 +335,7 @@ def parity_binding(provider_config_id, config, asr_backend=None):
         agent = agent_binding(config.get("tools") or TOOLS, session_llm=config.get("llm"))
     return {"sampling": sampling_binding(provider_config_id, config, agent),
             "output_voice": voice_binding(provider_config_id, config),
+            "reasoning_effort": reasoning_effort_binding(provider_config_id, config),
             "asr": asr_binding(provider_config_id, asr_backend, agent), **(agent or {})}
 
 
@@ -336,6 +366,7 @@ CONTEXT_CHANNELS = {"openai-live": "instructions_append", "openai-realtime-live"
                     "xai-voice-live": "user_message_item", "gemini-live": "user_turn_incomplete",
                     "elevenlabs-live": "contextual_update", "nova-sonic-live": "interactive_user_turn",
                     "polyai-live": "user_message_item"}
+CONTEXT_CHANNELS["gemini-4-live"] = CONTEXT_CHANNELS["gemini-live"]
 
 
 def _adapter(provider_config_id, prompt_profile="standardised-v2"):
@@ -361,6 +392,11 @@ def _adapter(provider_config_id, prompt_profile="standardised-v2"):
 
         config.update(instructions=instructions, turn_detection="server_vad", model_id=TESTED_MODELS[provider_config_id]["model_id"])
         return GeminiLiveAdapter(), config
+    if provider_config_id == "gemini-4-live":
+        from .adapters.google_gemini_live import GeminiLiveAdapter
+
+        config.update(instructions=instructions, turn_detection="server_vad", model_id=TESTED_MODELS[provider_config_id]["model_id"])
+        return GeminiLiveAdapter(route=GEMINI_ROUTES[provider_config_id]), config
     if provider_config_id == "elevenlabs-live":
         from .adapters.elevenlabs_voice import ElevenLabsVoiceAdapter
 
@@ -385,7 +421,7 @@ MIC_VAD_PROVIDERS = ("openai-realtime-live", "xai-voice-live")
 # did not cut off a 600 ms hesitation for both providers in scripts/vad_calibration.py (31 Oct: 300 and 500 ms did at least once).
 NATIVE_VAD = {"silence_duration_ms": 700, "prefix_padding_ms": 300}
 # send_text(respond=False) supported: orchestrator context is added without asking for a reply.
-CONTEXT_ONLY = ("openai-live", "openai-realtime-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live")
+CONTEXT_ONLY = ("openai-live", "openai-realtime-live", "xai-voice-live", "gemini-live", "elevenlabs-live", "polyai-live", "gemini-4-live")
 
 
 def configure_transport(provider_config_id, config, caller_mode):
@@ -413,7 +449,7 @@ def configure_transport(provider_config_id, config, caller_mode):
         if detection == "server_vad" and provider_config_id in MIC_VAD_PROVIDERS:
             config["turn_detection"] = {"type": "server_vad", **(NATIVE_VAD if native_vad else MIC_VAD), **(
                 {"interrupt_response": True, "create_response": True} if provider_config_id == "openai-realtime-live" else {})}
-    if provider_config_id == "gemini-live" and detection == "server_vad" and (caller_mode == "human_microphone" or native_vad):
+    if provider_config_id in GEMINI_PROVIDERS and detection == "server_vad" and (caller_mode == "human_microphone" or native_vad):
         # Default end-of-speech detection answered 8-9 s after a short utterance in a room-mic session.
         config["activity_detection"] = {"endOfSpeechSensitivity": "END_SENSITIVITY_HIGH", "silenceDurationMs": 600,
                                         "prefixPaddingMs": 200}
@@ -423,7 +459,7 @@ def configure_transport(provider_config_id, config, caller_mode):
         "turn_detection": detection, "endpointing": config.get("endpointing") if nova else None,
         "turn_commit": commit, "commit_delay_ms": commit_delay_ms() if commit == "explicit" else None,
         "harness_input_rate": RATE, "provider_input_rate": 16000 if provider_config_id in {
-            "gemini-live", "nova-sonic-live"} else RATE,
+            *GEMINI_PROVIDERS, "nova-sonic-live"} else RATE,
         "output_rate": RATE, "chunk_ms": 20,
         "caller_trailing_silence_ms": CALLER_TRAIL_MS if caller_mode != "human_microphone" else None,
         # Synthetic callers speak only after the previous reply would have finished playing, plus this gap.
@@ -562,7 +598,8 @@ async def run_live(engine, run_id, provider_config_id, scenario_id, *, seed=0, c
         caller_audio=lambda text: synth_caller_pcm(text, trail_ms=CALLER_TRAIL_MS, environ=voice_env,
                                                    trim_tail=os.environ.get("HARNESS_NATIVE_VAD") == "1"), before_turn=before_turn, seed=seed,
         provider_session=metadata, cost_recorder=recorder, trail_ms=CALLER_TRAIL_MS,
-        line_profile=caller["line_profile"], evidence=evidence, retry_once=caller.get("retry_once", False))
+        line_profile=caller["line_profile"], evidence=evidence, retry_once=caller.get("retry_once", False),
+        playback_mode=caller.get("playback_mode", "held"))
     reason = "done"
     try:
         return await runner.run()

@@ -54,7 +54,7 @@ def main():
                 'differences': [line for line in binding['instructions'].splitlines() if line and line not in common],
                 'settings': {key: variants([(o.get('parity') or {}).get(key) for o in rows]) for key in
                     ['voice', 'voice_source', 'sampling_policy', 'sampling_overrides', 'output_limits', 'stored_agent_temperature',
-                     'provider_input_rate', 'client_truncation', 'commit_delay_ms', 'confirmation_delivery', 'context_channel', 'agent_llm']},
+                     'provider_input_rate', 'client_truncation', 'commit_delay_ms', 'confirmation_delivery', 'context_channel', 'agent_llm', 'reasoning_effort']},
                 'turn_control': variants([o.get('turn_commit') for o in rows]),
                 'audio_profiles': variants([o.get('audio_profile') for o in rows]),
                 'asr': variants([[{k: a.get(k) for k in ['backend','model','vendor','live']} for a in (o.get('assessors') or {}).get('asr', [])] for o in rows]),
