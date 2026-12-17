@@ -45,6 +45,16 @@ Policy:
 """
 
 
+# standardised-v3-duplex (17 Dec 2026): standardised-v3 plus three lines on speech that overlaps a reply, for the
+# prompt-variant duplex test only. It asks whether a provider's handling of "mm-hmm" and asides is prompt-fixable; the
+# stop itself is the provider's voice detector. Not used by bake-offs, so standard results stay on v3.
+STANDARDISED_V3_DUPLEX = STANDARDISED_V3 + """
+Overlapping speech:
+- If the caller only acknowledges you (for example "mm-hmm", "yeah", "okay") while you are speaking, finish what you were saying.
+- If speech is clearly addressed to someone else in the caller's room, ignore it and never act on it.
+- If the caller asks something new while you are speaking, stop and answer the new request.
+"""
+
 ADVANCED_STYLE = """Use one or two short spoken sentences unless the caller asks for detail. Ask at most one question at a time.
 Use everyday words and contractions, without markdown or stage directions. Explain amounts clearly when spoken.
 Adapt to the caller's words: acknowledge distress briefly, then offer a practical next step. Avoid exaggerated sympathy.
@@ -104,6 +114,8 @@ def instructions(profile, provider=None):
         return STANDARDISED_V2
     if profile == "standardised-v3":
         return STANDARDISED_V3
+    if profile == "standardised-v3-duplex":
+        return STANDARDISED_V3_DUPLEX
     if profile == "conversational-v1":
         return STANDARDISED_V2 + CONVERSATIONAL_STYLE
     if profile != "advanced-v1":
@@ -117,7 +129,7 @@ def instructions(profile, provider=None):
         return STANDARDISED_V2 + "\nGive a direct answer first, then only the explanation needed for listening comprehension.\n" + ADVANCED_STYLE
     if provider == "elevenlabs-live":
         return "# Role and banking rules\n" + STANDARDISED_V2 + "\n# Goal\nHelp the caller using available tools.\n# Tone\n" + ADVANCED_STYLE
-    if provider == "gemini-live":
+    if provider in ("gemini-live", "gemini-4-live"):  # one vendor, one prompting guide
         return STANDARDISED_V2 + "\n# Conversation style\n" + ADVANCED_STYLE + "Respond to expressed concerns without assuming an emotion.\n"
     if provider == "openai-live":
         return STANDARDISED_V2 + "\n# Live conversation\n" + ADVANCED_STYLE + "Delegate banking reasoning and tools to the backend; keep listening while it works.\n"
@@ -134,7 +146,7 @@ def delta(profile, provider):
     """Lines a provider's instructions add to the profile's common core (advanced-v1: STANDARDISED_V2 + ADVANCED_STYLE),
     so a vendor-tuned comparison shows what each vendor was given beyond what every vendor was given. An adapter
     wrapper (GPT-Live's delegation line, sent to its voice model) is listed first, prefixed ``[adapter]``."""
-    core = {"advanced-v1": STANDARDISED_V2 + ADVANCED_STYLE, "conversational-v1": STANDARDISED_V2 + CONVERSATIONAL_STYLE}.get(profile, STANDARDISED_V3 if profile == "standardised-v3" else STANDARDISED_V2)
+    core = {"advanced-v1": STANDARDISED_V2 + ADVANCED_STYLE, "conversational-v1": STANDARDISED_V2 + CONVERSATIONAL_STYLE}.get(profile, {"standardised-v3": STANDARDISED_V3, "standardised-v3-duplex": STANDARDISED_V3_DUPLEX}.get(profile, STANDARDISED_V2))
     common = {line.strip() for line in core.splitlines()}
     wrapper = adapter_wrapper(provider)
     return ([f"[adapter] {wrapper}"] if wrapper else []) + [

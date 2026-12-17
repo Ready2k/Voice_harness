@@ -113,7 +113,9 @@ class RunBinding(unittest.TestCase):
                 b = live_providers.parity_binding("elevenlabs-live", {"tools": live_providers.TOOLS}, Backend())
         self.assertEqual(b["agent_llm"], "gemini-3.5-flash")
         self.assertEqual(b["asr"]["relation"], "INDEPENDENT_VENDOR_ASR")
-        self.assertEqual(set(b), {"sampling", "output_voice", "asr", "agent_llm", "agent_llm_vendor", "agent_llm_source",
+        self.assertEqual(b["reasoning_effort"], {"policy": "provider_default", "sent": False, "value": "provider_default",
+                                                 "requested": None, "conforms": True})
+        self.assertEqual(set(b), {"sampling", "output_voice", "reasoning_effort", "asr", "agent_llm", "agent_llm_vendor", "agent_llm_source",
                                   "agent_config_current", "agent_temperature"})
 
 
@@ -145,6 +147,7 @@ class ExactAudio(unittest.TestCase):
 class Disclosure(unittest.TestCase):
     def obs(self, provider, **binding):
         base = {"sampling": live_providers.sampling_binding(provider, {}), "output_voice": live_providers.voice_binding(provider, {}),
+                "reasoning_effort": live_providers.reasoning_effort_binding(provider, {}),
                 "asr": live_providers.asr_binding(provider, Backend()), "harness_transport": {"turn_commit": "explicit"}}
         return {"provider": provider, "parity": bakeoff_disclosure.parity({**base, **binding})}
 
@@ -157,6 +160,22 @@ class Disclosure(unittest.TestCase):
         self.assertTrue(any("same vendor as openai-realtime-live" in t for t in out["limitations"]))
         nova = out["providers"][0]
         self.assertEqual((nova["sampling_overrides"], nova["output_limits"], nova["sampling_conforms"]), ([], ["maxTokens=1024"], True))
+
+    def test_reasoning_effort_is_disclosed_as_unsent_and_unknown_on_old_ledgers(self):
+        providers = ["nova-sonic-live", "gemini-live"]
+        out = bakeoff_disclosure.disclose(providers, [self.obs(p) for p in providers])
+        self.assertEqual([r["reasoning_effort"] for r in out["providers"]], ["provider_default", "provider_default"])
+        self.assertNotIn("reasoning_effort", out["differs"])
+        self.assertTrue(any("thinking or reasoning-effort" in t and "not recorded" not in t for t in out["limitations"]))
+        old = {"provider": "gemini-live", "parity": {**self.obs("gemini-live")["parity"], "reasoning_effort": None}}
+        out = bakeoff_disclosure.disclose(providers, [self.obs("nova-sonic-live"), old])
+        self.assertEqual(out["providers"][1]["reasoning_effort"], "not_recorded")
+        self.assertIn("reasoning_effort", out["differs"])
+        self.assertTrue(any("not recorded for some runs" in t for t in out["limitations"]))
+
+    def test_a_requested_effort_is_recorded_but_not_sent(self):
+        b = live_providers.reasoning_effort_binding("gemini-live", {"reasoning_effort": "high"})
+        self.assertEqual((b["sent"], b["value"], b["requested"], b["conforms"]), (False, "provider_default", "high", False))
 
     def test_legacy_runs_and_advanced_prompt_deltas(self):
         legacy = {"provider": "xai-voice-live", "parity": bakeoff_disclosure.parity({"harness_transport": {}})}

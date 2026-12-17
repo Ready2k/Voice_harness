@@ -3673,7 +3673,8 @@
                 "xai-voice-live",
                 "gemini-live",
                 "elevenlabs-live",
-                "polyai-live"
+                "polyai-live",
+                "gemini-4-live"
               ]
             },
             "type": "array",
@@ -4068,6 +4069,15 @@
             "type": "boolean",
             "title": "Retry Once",
             "default": false
+          },
+          "playback_mode": {
+            "type": "string",
+            "enum": [
+              "held",
+              "realtime"
+            ],
+            "title": "Playback Mode",
+            "default": "held"
           }
         },
         "additionalProperties": false,
@@ -4416,7 +4426,8 @@
               "xai-voice-live",
               "gemini-live",
               "elevenlabs-live",
-              "polyai-live"
+              "polyai-live",
+              "gemini-4-live"
             ],
             "title": "Provider Config Id"
           },
@@ -4739,7 +4750,8 @@
               "xai-voice-live",
               "gemini-live",
               "elevenlabs-live",
-              "polyai-live"
+              "polyai-live",
+              "gemini-4-live"
             ],
             "title": "Provider Config Id",
             "default": "mock-banking-v1"
@@ -4749,6 +4761,7 @@
             "enum": [
               "standardised-v2",
               "standardised-v3",
+              "standardised-v3-duplex",
               "legacy-v1",
               "advanced-v1",
               "conversational-v1"

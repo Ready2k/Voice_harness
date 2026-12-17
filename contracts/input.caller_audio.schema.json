@@ -132,6 +132,7 @@
             "first_turn",
             "after_reply",
             "barge_in",
+            "overlap",
             "no_reply_audio"
           ],
           "type": "string"

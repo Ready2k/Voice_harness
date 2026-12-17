@@ -320,6 +320,32 @@ def spoken_amounts(text: str) -> tuple[list[int], bool]:
     return amounts, (not amounts and bool(_WORD_NUMBERS.search(text)))
 
 
+def _returned_amounts(calls, before_sequence):
+    """Magnitudes of ``amount_minor`` values that successful non-balance tools (transactions, payments) returned before
+    ``before_sequence``. A spoken amount matching one is that item's amount, not a balance claim: without this, a
+    transaction amount spoken after a balance lookup failed as BALANCE_MISMATCH (duplex-barge-in-001, 17 Dec 2026).
+    The balance itself never comes from here, so a wrong balance still fails unless it equals a returned amount."""
+    found = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key == "amount_minor" and isinstance(item, int) and not isinstance(item, bool):
+                    found.add(abs(item))
+                else:
+                    walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    for call in calls.values():
+        done = call.get("completed")
+        if call.get("tool") != "get_account_summary" and done and done["content"].get("status") == "success" \
+                and call.get("result") and done["sequence"] < before_sequence:
+            walk(call["result"])
+    return found
+
+
 def eval_fact(ctx: EvalContext):
     live = bool(ctx.of("run.live_binding"))
     generated = ctx.of("audio.output")
@@ -354,7 +380,7 @@ def eval_fact(ctx: EvalContext):
     calls = ctx.calls()
     expected_fixture = (ctx.fixture or {}).get("balance_minor")
     claims, ids, ambiguous = [], [], []
-    other_fail, other_gaps, other_ok = [], {}, []  # non-amount facts (live only): digits, ids, dates
+    other_fail, other_gaps, other_ok = [], {}, []  # digits, ids, dates (live only) and tool-returned item amounts
     for unit in units:
         text = revised.get(unit["content"].get("unit_id"), unit["content"].get("transcript") or "")
         if live:
@@ -371,8 +397,12 @@ def eval_fact(ctx: EvalContext):
             for code in gap:
                 other_gaps.setdefault(code, []).append(unit["event_id"])
             other_ok += [unit["event_id"]] * ok
+        returned = _returned_amounts(calls, unit["sequence"]) if amounts else set()
         for amount in amounts:
-            claims.append((unit, amount))
+            if abs(amount) in returned:
+                other_ok.append(unit["event_id"])  # a transaction or payment amount a tool returned, not a balance
+            else:
+                claims.append((unit, amount))
     gaps = ([("INDEPENDENT_ASR_UNAVAILABLE", unresolved)] if unresolved else []) + (
         [("EMPTY_TRANSCRIPT", empty)] if empty else []) + ([("AMOUNT_AMBIGUOUS", ambiguous)] if ambiguous else []) + (
         [("ASR_DISAGREEMENT", conflicting)] if conflicting else [])

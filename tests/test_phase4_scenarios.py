@@ -45,7 +45,7 @@ class Catalogue(unittest.TestCase):
         self.assertEqual({d["audio_profile"] for d in defs}, set(AUDIO_PROFILES))
         self.assertIn("bereavement", {d["customer"]["vulnerability"] for d in defs})
         kinds = {f["kind"] for e in CATALOGUE.values() for f in e["faults"]}
-        self.assertEqual(kinds, {"tool_error", "tool_latency", "caller_interrupts", "background_noise"})
+        self.assertEqual(kinds, {"tool_error", "tool_latency", "caller_interrupts", "background_noise", "caller_overlap"})
 
     def test_every_scenario_is_grouped_and_states_its_expected_outcome(self):
         from voice_harness.scenario_catalogue import GROUP_ORDER, presentation

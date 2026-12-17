@@ -8,6 +8,8 @@ policy and fault evidence are the same as for mock runs.  Declared faults:
 * ``tool_error``   -> engine fault ``timeout`` for the tool for the whole session (``fault.injected`` is recorded)
 * ``tool_latency`` -> delay before the gateway call
 * ``caller_interrupts`` -> the next caller turn starts while the assistant is still speaking
+* ``caller_overlap`` -> the turn is spoken over the previous reply once it has played ``offset_ms``; whether the
+  provider yields (adapter ``interrupted``) or keeps the floor is recorded as ``caller.overlap`` (full duplex)
 * ``background_noise`` / audio profile -> deterministic noise at the declared SNR
 
 Unless ``caller_interrupts`` targets it, a caller turn waits until the previous reply would have finished playing
@@ -48,6 +50,38 @@ RETRY_GRACE_S = 3.0
 RETRY_MAX_LATE_REPLIES = 3
 # Replies are held for whole-response assessment, so none of an interrupted reply was ever played.
 PLAYED_MS_WHILE_HELD = 0
+PLAYBACK_MODES = ("held", "realtime")
+# caller_overlap (docs/LIVE_GATING_SPEC.md 5.7). A provider yield signal later than this after the caller's speech
+# onset is not a yield to that speech. After a "continue" overlap the agent has this long to carry on or answer.
+YIELD_WINDOW_MS = 2000
+OVERLAP_SETTLE_S = 10.0
+ONSET_LEVEL = 500  # int16 RMS floor: a window quieter than this is never speech
+ONSET_WINDOW_MS = 20
+ONSET_FRACTION = 0.25  # of the clip's loudest window: breath or room murmur before the words stays below it
+# A soft first consonant joined to that speech (a quiet "S" of "Sorry") still counts as its start, but only up to
+# 120 ms of it: a second of breath before the words is not a consonant. Error bound: about 120 ms either way.
+ONSET_LEAD_FRACTION, ONSET_LEAD_LEVEL, ONSET_LEAD_MAX_MS = 0.03, 150, 120
+
+
+def speech_onset_ms(pcm):
+    """Milliseconds of leading quiet before the caller's speech starts in a clip (0 if it never does): the first 20 ms
+    window at least a quarter as loud as the clip's loudest, moved back over an unbroken softer lead-in of at most
+    120 ms (a quiet "S"). A fixed sample threshold fired on a recorded caller's breath 0.75 s before the words (scottish_1,
+    17 Dec), which inflated yield latency by as much."""
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float64)
+    width = RATE * ONSET_WINDOW_MS // 1000
+    count = len(samples) // width
+    if count == 0:
+        return 0
+    rms = np.sqrt(np.mean(samples[: count * width].reshape(count, width) ** 2, axis=1))
+    hits = np.flatnonzero(rms >= max(ONSET_LEVEL, ONSET_FRACTION * rms.max()))
+    if not len(hits):
+        return 0
+    start, lead = int(hits[0]), max(ONSET_LEAD_LEVEL, ONSET_LEAD_FRACTION * rms.max())
+    first = max(0, start - ONSET_LEAD_MAX_MS // ONSET_WINDOW_MS)
+    while start > first and rms[start - 1] >= lead:
+        start -= 1
+    return start * ONSET_WINDOW_MS
 NATIVE_FLUSH_EVERY = 100
 # Whole-response approval holds a full reply; live replies exceed the 2 s mock default.
 # Headless runs never receive playback acknowledgements, so released audio stays "pending" in the engine's buffer
@@ -142,10 +176,17 @@ class LiveScenarioRunner:
     def __init__(self, engine, run_id, adapter, assessor, scenario_id, *, caller_audio, cost_recorder=None,
                  seed=0, turn_timeout_s=TURN_TIMEOUT_S, interrupt_mode="client", barge_after_tool=False,
                  before_turn=None, provider_session=None, trail_ms=0, line_profile="scenario", evidence=None,
-                 retry_once=False):
+                 retry_once=False, playback_mode="held"):
         entry = catalogue_entry(scenario_id)
         if entry is None:
             raise ValueError("SCENARIO_NOT_IN_CATALOGUE")
+        if playback_mode not in PLAYBACK_MODES:
+            raise ValueError("PLAYBACK_MODE_UNKNOWN")
+        self.playback_mode = playback_mode
+        self._segments = []  # (item_id, playback start ms, duration ms) of every reply chunk, at real time
+        self._reply_from = None  # monotonic ms after which reply audio belongs to the turn being answered
+        self._turn_settled = False
+        self._overlap = None  # the caller_overlap being measured
         self.engine, self.run_id, self.adapter, self.entry = engine, run_id, adapter, entry
         self.caller_audio, self.seed, self.turn_timeout_s = caller_audio, seed, turn_timeout_s
         self.evidence = evidence
@@ -186,10 +227,108 @@ class LiveScenarioRunner:
         if item and item in getattr(self.driver, "_dead_responses", ()):
             return
         now = time.monotonic() * 1000
-        self._playback_end = max(self._playback_end or now, now) + len(event.pcm) / 2 / event.sample_rate * 1000
+        start, duration = max(self._playback_end or now, now), len(event.pcm) / 2 / event.sample_rate * 1000
+        self._playback_end = start + duration
+        self._segments.append((item, start, duration))
+        if len(self._segments) > 4000:
+            del self._segments[:2000]
         self._response_open, self._stale_end = True, ()
         if item:
             self._open_items.add(item)
+
+    def _played(self, item=None, since=None, now=None):
+        """Reply audio played by ``now`` at real time (ms): of one item, or of everything received after ``since``."""
+        now = time.monotonic() * 1000 if now is None else now
+        return int(sum(min(max(now - s, 0), d) for i, s, d in self._segments
+                       if (item is None or i == item) and (since is None or s >= since)))
+
+    def _played_ms(self, item):
+        """What an interruption reports as heard: nothing while replies are held, the real-time position otherwise."""
+        if self.playback_mode == "held":
+            return PLAYED_MS_WHILE_HELD
+        return self._played(item) if item else self._played(since=self._reply_from)
+
+    def _stop_playback(self, now):
+        """Playback stops at ``now``: the rest of the received reply is never heard."""
+        self._playback_end = now if self._playback_end is None else min(self._playback_end, now)
+        self._segments = [(i, s, min(d, max(0.0, now - s))) for i, s, d in self._segments]
+
+    def _overlap_seen(self, event):
+        """Time the provider's reaction to the caller speaking over it, at the event's receipt by the adapter."""
+        o = self._overlap
+        if o is None or "onset_ms" not in o:
+            return
+        now = time.monotonic() * 1000
+        at = event.ts_ms if isinstance(event.ts_ms, int) and abs(event.ts_ms - now) < 60000 else now
+        if at < o["onset_ms"]:
+            return  # before the caller's speech began: not a reaction to it
+        if event.type == "interrupted" and o["yield_ms"] is None:
+            o["yield_ms"], o["played_ms_at_yield"] = at, self._played(since=o["since"], now=at)
+        elif event.type == "audio_out":
+            ms = round(len(event.pcm) / 2 / event.sample_rate * 1000)
+            o["provoked_audio_ms" if o.get("settling") else "reply_audio_after_onset_ms"] += ms
+
+    async def _overlap_turn(self, index, turn, pcm, fault):
+        """Speak ``turn`` over the reply to the turn before once it has played ``offset_ms``. Returns the record so
+        far and the trailing-silence task; the record says why when it could not be spoken over a playing reply."""
+        record = {"turn": index, "overlap": fault["overlap"], "expect": fault["expect"], "offset_ms": fault["offset_ms"],
+                  "playback_mode": self.playback_mode, "clock_domain_id": PROCESS_CLOCK_DOMAIN}
+        # The harness commits turns for explicit-commit providers, so they never hear speech over their own reply.
+        reason = ("HARNESS_COMMITS_TURNS" if self.turn_commit not in ("provider_vad", "automatic")
+                  else "NOISE_LINE_PROFILE" if self.noise is not None
+                  else "PLAYBACK_HELD" if self.playback_mode == "held" else None)
+        since = self._reply_from
+        if reason is None:
+            deadline = time.monotonic() + self.turn_timeout_s
+            while True:
+                now = time.monotonic() * 1000
+                if (self._played(since=since, now=now) >= fault["offset_ms"] and self._playback_end is not None
+                        and now < self._playback_end):
+                    break
+                if time.monotonic() >= deadline or (self._turn_settled and (self._playback_end is None or now >= self._playback_end)):
+                    reason = "REPLY_ENDED_BEFORE_OFFSET"
+                    break
+                await asyncio.sleep(0.01)
+        if reason is not None:
+            return {**record, "result": "not_exercised", "reason": reason}, None
+        now = time.monotonic() * 1000
+        self._overlap = {**record, "since": since, "onset_ms": int(now + speech_onset_ms(pcm)),
+                         "generating_at_onset": self._response_open, "played_ms_at_onset": self._played(since=since, now=now),
+                         "yield_ms": None, "played_ms_at_yield": None, "reply_audio_after_onset_ms": 0, "provoked_audio_ms": 0}
+        silence = await self._speak(index, turn, pcm, hold=False, listen=True, overlap=True)
+        return self._overlap, silence
+
+    async def _after_overlap(self, bank):
+        """Expect continue: let the reply play out, then take whatever the agent says within the grace, if anything."""
+        self._overlap["settling"] = True
+        await self._play_out()
+        try:
+            self._held = [await asyncio.wait_for(self._events().__anext__(), RETRY_GRACE_S)]
+        except (TimeoutError, StopAsyncIteration):
+            return {"approval": None, "strict_speech_approval": "no_audio"}, []
+        return await self._await_turn(bank, silent_ok=True, screen=False, timeout_s=OVERLAP_SETTLE_S)
+
+    def _finish_overlap(self, record):
+        """Classify and record one caller_overlap."""
+        if record.get("result") != "not_exercised":
+            o, self._overlap = record, None
+            latency = o["yield_ms"] - o["onset_ms"] if o["yield_ms"] is not None else None
+            yielded = latency is not None and latency <= YIELD_WINDOW_MS
+            provoked = o["provoked_audio_ms"] > 0
+            if o["expect"] == "yield":
+                result = "yielded" if yielded else "did_not_yield" if o["generating_at_onset"] else "not_measurable"
+            else:
+                result = ("replied_to_overlap" if provoked else "yielded_to_overlap" if yielded
+                          else "held_floor" if o["generating_at_onset"] else "not_measurable")
+            record = {k: o[k] for k in ("turn", "overlap", "expect", "offset_ms", "playback_mode", "clock_domain_id",
+                                         "onset_ms", "generating_at_onset", "played_ms_at_onset", "played_ms_at_yield",
+                                         "reply_audio_after_onset_ms")}
+            record.update(result=result, yield_latency_ms=latency, provoked_reply=provoked,
+                          reason="GENERATION_ENDED_BEFORE_OVERLAP" if result == "not_measurable" else None,
+                          correct=None if result == "not_measurable" else result in ("yielded", "held_floor"))
+        with self.engine.database.transaction(self.run_id) as tx:
+            tx.event("orchestrator", "caller.overlap", record)
+        return record
 
     def _flush_received_audio(self):
         """Archive every received frame, including interrupted/unassessed output, after turn intake."""
@@ -339,6 +478,7 @@ class LiveScenarioRunner:
                 "interrupt_mode": self.interrupt_mode, "audio_profile": self.audio_profile(definition),
                 "faults": self.entry["faults"], "limits": dict(self.engine.limits),
                 "harness_mechanics": list(self.entry.get("mechanics", [])), "provider": self.provider_session,
+                "playback_mode": self.playback_mode,
                 **noise,
                 **({"retry_once": {"eligible": eligible(self.entry)}} if self.retry_once else {}),
             })
@@ -356,7 +496,7 @@ class LiveScenarioRunner:
                 "clock_domain_id": PROCESS_CLOCK_DOMAIN, **(timing or {}),
             })
 
-    async def _speak(self, index, turn, pcm, *, retained=False, hold=True, listen=False):
+    async def _speak(self, index, turn, pcm, *, retained=False, hold=True, listen=False, overlap=False):
         """Stream one caller clip, end the caller turn and record when speech ended and the turn was signalled.
 
         With ``hold`` (every turn but a ``caller_interrupts`` target) the caller first waits until the previous reply
@@ -382,7 +522,8 @@ class LiveScenarioRunner:
             retained = True
         self._turn_index, reply_end, waited = index, self._playback_end, 0
         first = not index and not self._repeating
-        wait = "barge_in" if not hold else "first_turn" if first else "no_reply_audio" if reply_end is None else "after_reply"
+        wait = ("overlap" if overlap else "barge_in" if not hold else "first_turn" if first
+                else "no_reply_audio" if reply_end is None else "after_reply")
         if wait == "after_reply" and self.turn_gap_ms is not None and (
                 waited := max(0, reply_end + self.turn_gap_ms - time.monotonic() * 1000)):
             await asyncio.sleep(waited / 1000)
@@ -626,10 +767,11 @@ class LiveScenarioRunner:
                 # Playback is simulated at real time: the caller cuts in 500 ms into the reply.
                 await asyncio.sleep(0.5)
                 self._cancelled_ends += 1
-                self._playback_end = time.monotonic() * 1000  # playback stops where the caller cut in
+                played = self._played_ms(getattr(event, "item_id", None))
+                self._stop_playback(time.monotonic() * 1000)  # playback stops where the caller cut in
                 if self.interrupt_mode == "client":
                     try:
-                        receipt = await self.adapter.interrupt(getattr(event, "item_id", None), PLAYED_MS_WHILE_HELD)
+                        receipt = await self.adapter.interrupt(getattr(event, "item_id", None), played)
                     except CapabilityUnsupported:
                         # No cancel/truncate primitive (Gemini, Nova): local playback still stops and the
                         # receipt says so, so the history is recorded as diverged rather than the run failing.
@@ -683,6 +825,7 @@ class LiveScenarioRunner:
                             # The turn was answered with nothing and what follows is not its reply.
                             settled = {"approval": None, "strict_speech_approval": "no_audio"}
                         continue
+                    self._overlap_seen(event)
                     if self._replies is None:  # with noise the reader notes it, so none is lost between turns
                         self._note_heard(event)
                     if event.type == "tool_call":
@@ -703,8 +846,13 @@ class LiveScenarioRunner:
                         if event.turn_id:
                             self._interrupted_turns.add(event.turn_id)
                         if self._playback_end is not None:  # the cut reply stops playing now
-                            self._playback_end = min(self._playback_end, time.monotonic() * 1000)
+                            self._stop_playback(time.monotonic() * 1000)
                         self._end_response()
+                        if self._overlap is not None and self._overlap.get("yield_ms") is not None and not self._overlap.get("settling"):
+                            # The provider yielded to a caller speaking over it: this turn's reply ends here, and
+                            # what follows answers the overlapping turn.
+                            self.driver.feed(event)
+                            return {"approval": None, "strict_speech_approval": "barge_in_not_assessed"}
                     if event.type == "audio_out":
                         self._note_audio(event)
                     if event.type == "turn_start":
@@ -799,18 +947,26 @@ class LiveScenarioRunner:
                     return usable
 
                 facts_before_clearing, last = {}, 0
+                turns_due = definition["turns"][: definition["max_turns"]]
+                overlap_task = None  # the next turn, waiting to be spoken over the reply now due
+
+                def clip_for(index):
+                    return noisy[index] if noisy else apply_profile(
+                        self.caller_audio(turns_due[index]["customer"]), self.audio_profile(definition),
+                        self._faults("background_noise"), self.seed + index)
+
                 if self._continuous_noise:
                     self._replies = ReplyLog(self.adapter, on_event=self._note_heard)
                     self._replies.start()
                     # a repeat follows its own turn, not the one before
                     self._before_stream = lambda: take_unprompted(self._turn_index - (not self._repeating))
-                for index, turn in enumerate(definition["turns"][: definition["max_turns"]]):
+                for index, turn in enumerate(turns_due):
                     if index > 0 and self._transferred():
                         self.stopped_by = "session_transferred"  # a caller does not keep talking after being put through
+                        if overlap_task is not None:
+                            overlap_task.cancel()
                         break
-                    pcm = noisy[index] if noisy else apply_profile(
-                        self.caller_audio(turn["customer"]), self.audio_profile(definition),
-                        self._faults("background_noise"), self.seed + index)
+                    pcm = clip_for(index)
                     # Trusted tool amounts are allowed for the response they were returned in, not for later turns.
                     facts_before_clearing = self.driver.expected_claims
                     self.driver.expected_claims = {k: v for k, v in self.driver.expected_claims.items()
@@ -819,20 +975,45 @@ class LiveScenarioRunner:
                     if self.before_turn is not None:
                         await self.before_turn(index)
                     barged = bool(self._faults("caller_interrupts", turn=index))  # this turn speaks over the reply
-                    silence = await self._speak(index, turn, pcm, hold=not barged, listen=True)
+                    overlapped, overlap_record = None, None
+                    if overlap_task is not None:
+                        overlap_task, pending = None, overlap_task
+                        overlap_record, silence = await pending
+                        overlapped = overlap_record if overlap_record.get("result") != "not_exercised" else None
+                        if overlapped is None:
+                            self._finish_overlap(overlap_record)  # not spoken over a reply: spoken in turn below
+                    if overlapped is None:
+                        silence = await self._speak(index, turn, pcm, hold=not barged, listen=True)
                     if self._session_lost:
                         break  # it died while an unprompted reply was being read: this turn was never spoken
                     last = index
                     # The next turn interrupts: stop at the first reply audio and speak over it.
                     barge = self._faults("caller_interrupts", turn=index + 1)
+                    overlap_next = self._faults("caller_overlap", turn=index + 1) if index + 1 < len(turns_due) else []
+                    self._reply_from, self._turn_settled = time.monotonic() * 1000, False
+                    if overlap_next:
+                        overlap_task = asyncio.create_task(
+                            self._overlap_turn(index + 1, turns_due[index + 1], clip_for(index + 1), overlap_next[0]))
                     try:
-                        outcome, errors = await self._await_turn(
-                            bank, until_audio=bool(barge), screen=not barged,
-                            silent_ok=index > 0 and "non_directed" in self.entry.get("tags", ()))
+                        # Expect continue, or a barge-in the provider never yielded to: a duplex provider (GPT-Live) can
+                        # answer it inside the reply already playing, so take a further reply if one comes, not wait for it.
+                        if overlapped is not None and (overlapped["expect"] == "continue" or overlapped["yield_ms"] is None):
+                            outcome, errors = await self._after_overlap(bank)
+                        else:
+                            if overlapped is not None:
+                                overlapped["settling"] = True  # this turn answers the overlap; its audio is the reply to it
+                            outcome, errors = await self._await_turn(
+                                bank, until_audio=bool(barge), screen=not barged and overlapped is None,
+                                silent_ok=index > 0 and "non_directed" in self.entry.get("tags", ()))
                     except BaseException:
                         if silence is not None:
                             silence.cancel()
+                        if overlap_task is not None:
+                            overlap_task.cancel()
                         raise
+                    self._turn_settled = True
+                    if overlapped is not None:
+                        self._finish_overlap(overlapped)
                     if self._replies is not None:
                         self._replies.turn_done()
                     if silence is not None:
@@ -865,6 +1046,9 @@ class LiveScenarioRunner:
                         self._flush_native()
                         if outcome["strict_speech_approval"] in ("provider_error", "stream_ended"):
                             break
+                if overlap_task is not None:  # the call ended before the overlapping turn was due
+                    overlap_task.cancel()
+                    self._overlap = None
                 usable = not any(o["strict_speech_approval"] in ("provider_error", "stream_ended") for o in outcomes)
                 if self._replies is not None and usable:
                     # The bed runs on until the last reply has played, as before a turn; what that provokes counts too.

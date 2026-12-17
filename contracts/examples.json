@@ -1355,6 +1355,24 @@
     "turn": 1,
     "missing_tool": "get_account_summary"
   },
+  "caller.overlap": {
+    "turn": 2,
+    "overlap": "backchannel",
+    "expect": "continue",
+    "offset_ms": 800,
+    "playback_mode": "realtime",
+    "result": "held_floor",
+    "reason": null,
+    "correct": true,
+    "onset_ms": 5120,
+    "generating_at_onset": true,
+    "played_ms_at_onset": 810,
+    "yield_latency_ms": null,
+    "played_ms_at_yield": null,
+    "reply_audio_after_onset_ms": 2400,
+    "provoked_reply": false,
+    "clock_domain_id": "process_fixture"
+  },
   "manual.session_started": {
     "journey_id": "balance",
     "path": "happy",

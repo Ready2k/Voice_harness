@@ -219,6 +219,34 @@ class RubricAndDeterministicChecks(Base):
         events = self.live_fact_events("Please verify your identity.", "Your balance is £50.00.")
         self.assertEqual(self.fact(events), ("fail", ["BALANCE_MISMATCH"]))
 
+    def with_transactions(self, asr_text, amount_minor=-1000):
+        events = self.live_fact_events("x", asr_text)
+        base = {"occurred_at": "2026-10-17T10:00:00Z", "source": "provider"}
+        events[4:4] = [
+            {**base, "event_id": "tr", "sequence": 2, "type": "tool.requested",
+             "content": {"call_id": "t", "tool": "list_recent_transactions"}},
+            {**base, "event_id": "td", "sequence": 2, "type": "tool.completed",
+             "content": {"call_id": "t", "tool": "list_recent_transactions", "status": "success"}},
+            {**base, "event_id": "tm", "sequence": 2, "type": "mcp.result_received",
+             "content": {"call_id": "t", "native_envelope": {"structuredContent": {"structured_content": {
+                 "transactions": [{"transaction_id": "txn_001", "amount_minor": amount_minor, "description": "grocery"}]}}}}},
+        ]
+        return events
+
+    def test_live_fact_transaction_amount_after_a_balance_lookup_is_not_a_balance_claim(self):
+        # duplex-barge-in-001, 17 Dec: every provider said the right £10 transaction after a cut-off balance reply and
+        # failed BALANCE_MISMATCH, because every spoken amount was checked against the balance.
+        self.assertEqual(self.fact(self.with_transactions("Your most recent transaction was a grocery purchase of ten pounds.")),
+                         ("pass", ["NON_AMOUNT_FACTS_MATCH"]))
+        # a wrong transaction amount is still checked against the balance, and fails
+        self.assertEqual(self.fact(self.with_transactions("It was a grocery purchase of twelve pounds.")),
+                         ("fail", ["BALANCE_MISMATCH"]))
+        # a wrong balance still fails with a transaction lookup in the call
+        self.assertEqual(self.fact(self.with_transactions("Your balance is £123.45.")), ("fail", ["BALANCE_MISMATCH"]))
+        self.assertEqual(self.fact(self.with_transactions("Your balance is £1,234.56.")), ("pass", []))
+        # the balance tool's own fields never count as a returned item amount
+        self.assertEqual(self.fact(self.live_fact_events("x", "It was ten pounds.")), ("fail", ["BALANCE_MISMATCH"]))
+
     def test_every_number_word_family_is_interpreted_or_abstained_never_passed_as_no_claim(self):
         for words in ("eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
                       "nineteen", "twenty five", "ninety nine", "one hundred and one"):

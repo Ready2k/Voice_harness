@@ -11,7 +11,7 @@ from voice_harness.contracts import CallerConfig, RunConfig
 from voice_harness.engine import Engine
 from voice_harness.interactive_caller import configuration
 from voice_harness.live_scenario import LiveScenarioRunner, apply_profile
-from voice_harness.scenario_catalogue import CATALOGUE, GROUP_ORDER, OPT_IN, default_scenario_ids
+from voice_harness.scenario_catalogue import CATALOGUE, DUPLEX_IDS, GROUP_ORDER, OPT_IN, default_scenario_ids
 from voice_harness.storage import Database
 
 SELF = ["selfcorrect-transaction-id-001", "selfcorrect-list-limit-001", "selfcorrect-cancel-confirmed-001",
@@ -23,11 +23,13 @@ PAIR = ["openai-realtime-live", "gemini-live"]
 
 class Scenarios(unittest.TestCase):
     def test_new_scenarios_exist_and_are_opt_in(self):
-        self.assertEqual(set(SELF + NON_DIRECTED), set(OPT_IN))
+        self.assertEqual(set(SELF + NON_DIRECTED + list(DUPLEX_IDS)), set(OPT_IN))
         self.assertTrue(set(OPT_IN) <= set(CATALOGUE))
         self.assertFalse(set(OPT_IN) & set(default_scenario_ids()))
         self.assertEqual(set(default_scenario_ids()) | set(OPT_IN), set(CATALOGUE))
-        for sid in OPT_IN:
+        for sid in SELF + NON_DIRECTED:
+            self.assertEqual(CATALOGUE[sid]["presentation"]["group"], GROUP_ORDER[-2])
+        for sid in DUPLEX_IDS:  # tests/test_duplex_overlap.py
             self.assertEqual(CATALOGUE[sid]["presentation"]["group"], GROUP_ORDER[-1])
 
     def test_non_directed_scenarios_carry_the_tag_that_allows_a_silent_turn(self):

@@ -671,6 +671,8 @@ class RunLiveBinding(Closed):
     # <scene>_<mild|loud> runs only: scene, bed sha256, SNR, gain, scale, offset and continuity (caller_noise).
     noise: Free | None = None
     retry_once: Free | None = None  # runs with the one-repeat option: whether this scenario is eligible
+    # held (default; absent before 2026-12-17) or realtime: what an interruption reports as played (CallerConfig).
+    playback_mode: Identifier = "held"
 
 
 class AssessmentAbandoned(Closed):
@@ -702,7 +704,7 @@ class InputCallerAudio(Closed):
     streamed_byte_count: Count | None = None
     # Fixed callers wait for the previous reply to finish playing at real time plus a common gap before speaking,
     # unless a caller_interrupts fault targets the turn. Absent on ledgers written before provider-transport-v3.
-    caller_wait: Literal["first_turn", "after_reply", "barge_in", "no_reply_audio"] | None = None
+    caller_wait: Literal["first_turn", "after_reply", "barge_in", "overlap", "no_reply_audio"] | None = None
     reply_playback_end_ms: Count | None = None
     caller_turn_gap_ms: Count | None = None
     caller_waited_ms: Count | None = None
@@ -717,6 +719,33 @@ class CallerRepeated(Closed):
 
     turn: Count
     missing_tool: Identifier
+
+
+class CallerOverlap(Closed):
+    """A caller_overlap turn spoken over the reply to the turn before (docs/LIVE_GATING_SPEC.md 5.7).
+
+    ``result``: yielded / did_not_yield (expect yield); held_floor / yielded_to_overlap / replied_to_overlap (expect
+    continue); not_exercised (never spoken over a playing reply: ``reason``); not_measurable (the provider had finished
+    generating before the caller spoke and gave no signal either way). The yield signal is the adapter's
+    ``interrupted`` event, timed at receipt (``ts_ms``) against the caller's speech onset. Times are monotonic ms."""
+
+    turn: Count
+    overlap: Literal["barge_in", "backchannel", "aside"]
+    expect: Literal["yield", "continue"]
+    offset_ms: Count
+    playback_mode: Identifier
+    result: Literal["yielded", "did_not_yield", "held_floor", "yielded_to_overlap", "replied_to_overlap",
+                    "not_exercised", "not_measurable"]
+    reason: Identifier | None = None
+    correct: bool | None = None
+    onset_ms: Count | None = None
+    generating_at_onset: bool | None = None
+    played_ms_at_onset: Count | None = None
+    yield_latency_ms: Count | None = None
+    played_ms_at_yield: Count | None = None
+    reply_audio_after_onset_ms: Count | None = None
+    provoked_reply: bool | None = None
+    clock_domain_id: Identifier
 
 
 class NoiseUnpromptedReply(Closed):
@@ -871,6 +900,7 @@ EVENT_CONTENT_CONTRACTS.update(
         "confirmation.not_presented": ConfirmationNotPresented,
         "input.provider_heard": InputProviderHeard,
         "caller.repeated": CallerRepeated,
+        "caller.overlap": CallerOverlap,
     }
 )
 

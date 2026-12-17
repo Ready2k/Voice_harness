@@ -31,7 +31,7 @@ class ProviderTransportTests(unittest.TestCase):
                     self.assertIs(config["tools"], tools)
                     self.assertEqual(profile["turn_timeout_seconds"], TURN_TIMEOUT_S)
                     self.assertEqual(profile["provider_input_rate"], 16000 if provider in {
-                        "gemini-live", "nova-sonic-live"} else 24000)
+                        "gemini-live", "gemini-4-live", "nova-sonic-live"} else 24000)
 
     def test_native_vad_switch_endpoints_a_scripted_caller_like_a_microphone(self):
         for provider in ("openai-realtime-live", "xai-voice-live", "gemini-live"):

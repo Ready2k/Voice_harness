@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A caller_overlap turn spoken over the reply to the turn before (docs/LIVE_GATING_SPEC.md 5.7).\n\n``result``: yielded / did_not_yield (expect yield); held_floor / yielded_to_overlap / replied_to_overlap (expect\ncontinue); not_exercised (never spoken over a playing reply: ``reason``); not_measurable (the provider had finished\ngenerating before the caller spoke and gave no signal either way). The yield signal is the adapter's\n``interrupted`` event, timed at receipt (``ts_ms``) against the caller's speech onset. Times are monotonic ms.",
+  "properties": {
+    "turn": {
+      "minimum": 0,
+      "title": "Turn",
+      "type": "integer"
+    },
+    "overlap": {
+      "enum": [
+        "barge_in",
+        "backchannel",
+        "aside"
+      ],
+      "title": "Overlap",
+      "type": "string"
+    },
+    "expect": {
+      "enum": [
+        "yield",
+        "continue"
+      ],
+      "title": "Expect",
+      "type": "string"
+    },
+    "offset_ms": {
+      "minimum": 0,
+      "title": "Offset Ms",
+      "type": "integer"
+    },
+    "playback_mode": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Playback Mode",
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "yielded",
+        "did_not_yield",
+        "held_floor",
+        "yielded_to_overlap",
+        "replied_to_overlap",
+        "not_exercised",
+        "not_measurable"
+      ],
+      "title": "Result",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "correct": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Correct"
+    },
+    "onset_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Onset Ms"
+    },
+    "generating_at_onset": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generating At Onset"
+    },
+    "played_ms_at_onset": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Played Ms At Onset"
+    },
+    "yield_latency_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Yield Latency Ms"
+    },
+    "played_ms_at_yield": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Played Ms At Yield"
+    },
+    "reply_audio_after_onset_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reply Audio After Onset Ms"
+    },
+    "provoked_reply": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provoked Reply"
+    },
+    "clock_domain_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Clock Domain Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "turn",
+    "overlap",
+    "expect",
+    "offset_ms",
+    "playback_mode",
+    "result",
+    "clock_domain_id"
+  ],
+  "title": "CallerOverlap",
+  "type": "object"
+}

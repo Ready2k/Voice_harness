@@ -128,7 +128,9 @@ def reports_from_adapter_usage(provider, usage, *, scope_id, usage_date, revisio
             if isinstance(nova, dict) and "speechTokens" in nova and "textTokens" in nova:
                 details = {"audio_tokens": nova["speechTokens"], "text_tokens": nova["textTokens"]}
         if details is None:  # Gemini usageMetadata: {prompt|candidates}TokensDetails[{modality, tokenCount}]
-            details = _gemini_modality_details(raw.get("promptTokensDetails" if side == "input" else "candidatesTokensDetails"))
+            # (the Gemini API names the output side responseTokensDetails; Vertex names it candidatesTokensDetails)
+            out_key = "candidatesTokensDetails" if "candidatesTokensDetails" in raw else "responseTokensDetails"
+            details = _gemini_modality_details(raw.get("promptTokensDetails" if side == "input" else out_key))
         audio, text = (details or {}).get("audio_tokens"), (details or {}).get("text_tokens")
         cached_total = (details or {}).get("cached_tokens") or 0
         cached_by = (details or {}).get("cached_tokens_details") or {}

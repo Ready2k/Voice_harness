@@ -111,6 +111,15 @@
           "default": false,
           "title": "Retry Once",
           "type": "boolean"
+        },
+        "playback_mode": {
+          "default": "held",
+          "enum": [
+            "held",
+            "realtime"
+          ],
+          "title": "Playback Mode",
+          "type": "string"
         }
       },
       "title": "CallerConfig",
@@ -143,7 +152,8 @@
         "xai-voice-live",
         "gemini-live",
         "elevenlabs-live",
-        "polyai-live"
+        "polyai-live",
+        "gemini-4-live"
       ],
       "title": "Provider Config Id",
       "type": "string"
@@ -153,6 +163,7 @@
       "enum": [
         "standardised-v2",
         "standardised-v3",
+        "standardised-v3-duplex",
         "legacy-v1",
         "advanced-v1",
         "conversational-v1"

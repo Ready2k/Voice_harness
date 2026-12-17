@@ -1,7 +1,8 @@
 """Provider configuration parity disclosure for the bake-off report (docs/PROVIDER_CONFIG_PARITY.md).
 
 Every run binding records the provider-specific settings that can move scores: sampling sent, output voice, the
-independent ASR vendor against the tested vendor, an ElevenLabs agent's LLM, turn control and confirmation delivery.
+independent ASR vendor against the tested vendor, an ElevenLabs agent's LLM, turn control, confirmation delivery and
+the thinking or reasoning-effort setting sent (none today: every provider runs at its own unreported default).
 ``parity`` reduces one binding to those fields for the cell observation; ``disclose`` aggregates them per provider and
 lists every setting that is not equal across the compared providers, so an X-over-Y statement can be read against it.
 """
@@ -36,6 +37,8 @@ def parity(binding):
         "confirmation_delivery": binding.get("confirmation_delivery"),
         "context_channel": binding.get("context_channel"),
         "prompt_profile": (binding.get("target_prompt") or {}).get("profile"),
+        # absent on bindings written before 2026-12-17: unknown, not "provider_default"
+        "reasoning_effort": (binding.get("reasoning_effort") or {}).get("value"),
     }
 
 
@@ -70,6 +73,7 @@ def disclose(providers, observed, prompt_profile="standardised-v2"):
             "turn_commit": _one(_values(mine, "turn_commit")), "commit_delay_ms": _one(_values(mine, "commit_delay_ms", "not_applicable")),
             "provider_input_rate": _one(_values(mine, "provider_input_rate")),
             "client_truncation": _one(_values(mine, "client_truncation")),
+            "reasoning_effort": _one(_values(mine, "reasoning_effort")),
             "confirmation_delivery": _one(sorted({r["confirmation_delivery"] + (f" via {r['context_channel']}" if r.get("context_channel") else "")
                                                  for r in mine if r.get("confirmation_delivery")}) or [None]),
             # standardised and conversational profiles are identical text, so only an adapter wrapper shows there
@@ -82,7 +86,7 @@ def disclose(providers, observed, prompt_profile="standardised-v2"):
         prompt_profile = "mixed"
     differs = []
     for key in ("prompt_profile", "sampling_overrides", "output_limits", "voice", "turn_commit", "commit_delay_ms", "provider_input_rate",
-                "client_truncation", "confirmation_delivery", "prompt_delta"):
+                "client_truncation", "reasoning_effort", "confirmation_delivery", "prompt_delta"):
         seen = {repr(per[p][key]) for p in providers if per[p]["runs_recorded"] or key == "prompt_delta"}
         if key == "confirmation_delivery":
             seen = {repr(per[p][key]) for p in providers if per[p][key] is not None}
@@ -103,10 +107,16 @@ def disclose(providers, observed, prompt_profile="standardised-v2"):
     if "elevenlabs-live" in providers:
         limitations.append("An ElevenLabs Agents result is partly its agent LLM's result (" + str(per["elevenlabs-live"]["agent_llm"])
                            + "); the session does not echo the LLM, so it is taken from the provisioned agent.")
-    narrow = [p for p in providers if p in ("nova-sonic-live", "gemini-live")]
+    narrow = [p for p in providers if p in ("nova-sonic-live", "gemini-live", "gemini-4-live")]
     if narrow and len(narrow) < len(providers):
         limitations.append("The harness resamples caller audio to 16 kHz for " + ", ".join(narrow) + ", which releases it "
                            "in short bursts: they hear speech up to about 30 ms later than providers taking 24 kHz.")
+    efforts = {str(per[p]["reasoning_effort"]) for p in providers if per[p]["runs_recorded"]}
+    if efforts:
+        limitations.append("No provider was sent a thinking or reasoning-effort setting: each ran at its own default, which "
+                           "no session reports, so the effective levels may differ between providers"
+                           + (" (not recorded for some runs)" if NOT_RECORDED in efforts else "") + ". Public benchmarks show "
+                           "the level moves results; read an X-over-Y statement with that in mind.")
     if "voice" in differs:
         limitations.append("Output voices are each vendor's default and differ; listening-quality scores compare voices as well as models.")
     if "openai-live" in providers:

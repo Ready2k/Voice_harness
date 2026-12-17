@@ -43,3 +43,31 @@ Passed for audio_in, audio_out, tool_result_correlation and error; **interruptio
 
 ## Usage and cost
 Recorded only as Google reported it: voice 197 input and 204 output tokens (unclassified meters) plus three ASR meters (64 audio-in, 22 out) for the smoke bundle. No prices were recorded or invented. Paid usage across the probe (one run), two AC-09 attempts, a debug connect, exploratory protocol checks and two smoke runs was a few dozen short turns plus one roughly 5-second long answer.
+
+## Gemini 4 Live on the Gemini API (`gemini-4-live`, 17 Dec 2026)
+Google released `gemini-4-live` on 2 Dec 2026 on the Gemini API only. A Vertex setup probe (us-central1 and global) was
+refused with close 1008 ("Publisher model ... was not found or your project has no access"), so the model gets a new
+provider config, `gemini-4-live`, on a second route of the same adapter (`GeminiLiveAdapter(route="gemini_api")`). The
+Vertex route (`gemini-live`, `gemini-3.8-live`) is unchanged.
+
+- Endpoint: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`
+  (https://ai.google.dev/gemini-api/docs/live-api/get-started-websocket, now served from aistudio.google.com/docs).
+- Auth: API key from `GEMINI_API_KEY` (else `GOOGLE_API_KEY`; Google's SDKs prefer `GOOGLE_API_KEY`, the harness does
+  not, because that name may hold an unrelated key) in the `x-goog-api-key` header. Google's WebSocket guide shows
+  `?key=`; the header is used so the key never appears in a URL, and a setup-only probe on 17 Dec 2026 returned
+  `setupComplete` with it. Missing key: reason code `NO_GEMINI_API_KEY`.
+- Setup: `model` is `models/gemini-4-live`; every other setup field is the one sent on Vertex (AUDIO modality, voice
+  Aoede with `languageCode` en-GB, which Google lists as supported for `gemini-4-live`, input/output transcription,
+  system instruction, function declarations, activity detection).
+- Thinking: not sent, so the default (MINIMAL, "fast") level applies. LOW/MEDIUM/HIGH enable background reasoning and
+  then allow only `NON_BLOCKING` functions; they are not used.
+- Usage: the Gemini API reports `responseTokenCount`/`responseTokensDetails` where Vertex reported `candidates*`; the
+  adapter and cost meters read either. `thoughtsTokenCount` is not metered (Google bills it as output).
+- Pricing: `artifacts/pricing/vendor-pricing-2026-12-17.json`, from https://ai.google.dev/gemini-api/docs/pricing read
+  17 Dec 2026: $0.75 text / $3.00 audio in, $4.50 text / $12.00 audio out per 1M tokens (paid tier). No region.
+- Not yet done: no capability report or AC-09 run for `gemini-4-live`, so runs are labelled `diagnostic_unverified`.
+  Google's docs now recommend `gemini-live-1` for production and say `gemini-4-live` "remains available on
+  `BidiGenerateContent` for existing integrations" with no announced shutdown. Telephone sessions (`telephone_api`)
+  do not offer `gemini-4-live`.
+- Live check (setup only, no audio, needs the key in the environment):
+  `PYTHONPATH=src .venv/bin/python scripts/probe/gemini_api_setup_probe.py`.
